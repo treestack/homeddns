@@ -393,6 +393,8 @@ homeddns server [--port N]                # run the DynDNS server
 homeddns update <hostname> [--type A|AAAA] # set a record to this machine's public address
 homeddns version                          # print the version
 homeddns --list-providers                 # list the providers in this build
+homeddns --help                           # show the commands and options
+homeddns help update                      # show help for one command (also: update --help)
 ```
 
 `update` looks up the machine's public IPv4 or IPv6 address at ipify.org,
@@ -422,9 +424,21 @@ listed under [Provider setup](#provider-setup).
 | `KEYFILE` | `/ssl/privkey.pem` | private key; relative paths are below `/ssl/` |
 | `PORT` | `8053` | listen port; `--port` takes precedence |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `LOG_FORMAT` | `auto` | `auto` (pretty in a terminal, key-value text otherwise), `pretty`, `text`, or `json` |
 | `ADDON_OPTIONS_PATH` | — | Home Assistant options file |
 
 Booleans accept `true` or `1`.
+
+### Logs
+
+Logs go to standard output. In a terminal, the default format provides a
+compact timestamp, colored severity and message with structured fields.
+Set `NO_COLOR=1` to disable ANSI colors. Redirected and container logs use
+key-value text by default, preserving the previous format. Set
+`LOG_FORMAT=json` for newline-delimited structured logs (e.g. for Docker
+or Kubernetes collectors), or `LOG_FORMAT=pretty` to select the compact
+format explicitly. The Home Assistant configuration also offers a log format
+option. `LOG_LEVEL=debug` includes additional diagnostics.
 
 ## Security
 

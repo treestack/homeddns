@@ -24,6 +24,7 @@ options:
   certfile: fullchain.pem
   keyfile: privkey.pem
   log_level: info
+  log_format: auto
 schema:
   auth_username: str
   auth_password: password
@@ -38,6 +39,7 @@ schema:
   certfile: str
   keyfile: str
   log_level: list(debug|info|warn|error)
+  log_format: list(auto|pretty|text|json)
   netcup_customer_number: str?
   netcup_api_key: password?
   netcup_api_password: password?

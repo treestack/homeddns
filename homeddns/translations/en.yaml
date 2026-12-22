@@ -46,6 +46,9 @@ configuration:
   log_level:
     name: Log level
     description: How much the add-on logs.
+  log_format:
+    name: Log format
+    description: Choose automatic formatting, readable text, key-value text or JSON.
   netcup_customer_number:
     name: netcup customer number
     description: Only for netcup. Your customer number in the netcup CCP.
