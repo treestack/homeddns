@@ -40,10 +40,13 @@ https://<your-host>:8053/nic/update?hostname=home.example.com&myip=<ipaddr>&myip
 - **Fritz!Box**: Internet → Permit Access → DynDNS, provider "User-defined",
   update URL `https://<your-host>:8053/nic/update?hostname=<domain>&myip=<ipaddr>&myipv6=<ip6addr>`,
   plus domain, username and password.
-- **UniFi**: custom DynDNS with service `dyndns`, server
+- **UniFi**: Dynamic DNS with service `custom`, server
   `<your-host>:8053/nic/update?hostname=%h&myip=%i`.
 
-Without `myip`, the address the router connects from is used.
+Without `myip`, the address the router connects from is used. When the
+router reaches the add-on inside your home network, that address is private
+and gets rejected, so keep `myip` in the URL. More clients (OpenWrt, inadyn,
+ddclient): <https://github.com/treestack/homeddns#router-setup>.
 
 ## Responses
 
@@ -55,4 +58,4 @@ Without `myip`, the address the router connects from is used.
 | `nohost` | hostname not in the allowlist |
 | `911` | the DNS provider failed; see the add-on log |
 
-More: <https://github.com/treestack/homeddns>
+Troubleshooting: <https://github.com/treestack/homeddns#troubleshooting>
