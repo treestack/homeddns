@@ -1,0 +1,74 @@
+package auth
+
+import (
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/treestack/homeddns/internal/clientip"
+)
+
+// Config configures the Basic Auth middleware.
+type Config struct {
+	Username string
+	Password string
+	// Resolver determines the client address used for the failure limit.
+	Resolver clientip.Resolver
+	// Limiter counts failed logins; it must not be nil.
+	Limiter *Limiter
+}
+
+// Middleware requires HTTP Basic credentials matching config before
+// passing a request to next. Clients over the failure limit get 429 even
+// with valid credentials.
+func Middleware(config Config, next http.Handler) http.Handler {
+	wantUser := sha256.Sum256([]byte(config.Username))
+	wantPassword := sha256.Sum256([]byte(config.Password))
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// An unresolvable client shares the zero-address bucket.
+		client, _ := config.Resolver.Resolve(r)
+
+		if config.Limiter.Blocked(client) {
+			slog.Warn("too many failed logins, request rejected", "client", client.String())
+			w.Header().Set("Retry-After", strconv.Itoa(int(Window.Seconds())))
+			http.Error(w, "429 Too Many Requests", http.StatusTooManyRequests)
+			return
+		}
+
+		user, password, ok := parseBasic(r.Header.Get("Authorization"))
+		// Compare fixed-length digests in constant time and always
+		// evaluate both, so timing reveals neither length nor which failed.
+		userDigest := sha256.Sum256([]byte(user))
+		passwordDigest := sha256.Sum256([]byte(password))
+		match := subtle.ConstantTimeCompare(userDigest[:], wantUser[:]) &
+			subtle.ConstantTimeCompare(passwordDigest[:], wantPassword[:])
+		if !ok || match != 1 {
+			config.Limiter.Fail(client)
+			slog.Warn("failed login", "client", client.String())
+			w.Header().Set("WWW-Authenticate", `Basic realm="DynDNS"`)
+			http.Error(w, "401 Unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		config.Limiter.Reset(client)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// parseBasic extracts the credentials of a "Basic <base64>" header.
+func parseBasic(header string) (user, password string, ok bool) {
+	encoded, found := strings.CutPrefix(header, "Basic ")
+	if !found {
+		return "", "", false
+	}
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+	if err != nil {
+		return "", "", false
+	}
+	return strings.Cut(string(decoded), ":")
+}

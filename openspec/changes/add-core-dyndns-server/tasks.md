@@ -37,8 +37,8 @@
 
 ## 7. Authentication
 
-- [ ] 7.1 Implement the failure limiter (fixed 15-min window, 10 failures, reset on success, prune above 1024, injectable clock); verify with clock-driven tests for blocking, window expiry, reset and pruning
-- [ ] 7.2 Implement the Basic Auth middleware (digest + constant-time compare of both fields, 401 with `WWW-Authenticate`, 429 with `Retry-After: 900` before credential parsing, warning logs with client address only); verify with `httptest` tests for each authentication scenario, including a log check that the supplied password is absent
+- [x] 7.1 Implement the failure limiter (fixed 15-min window, 10 failures, reset on success, prune above 1024, injectable clock); verify with clock-driven tests for blocking, window expiry, reset and pruning
+- [x] 7.2 Implement the Basic Auth middleware (digest + constant-time compare of both fields, 401 with `WWW-Authenticate`, 429 with `Retry-After: 900` before credential parsing, warning logs with client address only); verify with `httptest` tests for each authentication scenario, including a log check that the supplied password is absent
 
 ## 8. Update core
 
