@@ -22,4 +22,4 @@
 ## 5. Live verification (each step only with the user's OK)
 
 - [x] 5.1 Push to `main` and verify the CI run passes on GitHub
-- [ ] 5.2 Push the tag `v0.1.0`; verify the release has the three archives, SBOMs, `checksums.txt` and its bundle, the image has the tags `0.1.0`, `0.1` and `latest`, `cosign verify` and `verify-blob` succeed, and the pulled image runs; ask the user to make the ghcr.io package public
+- [x] 5.2 Push the tag `v0.1.0`; verify the release has the three archives, SBOMs, `checksums.txt` and its bundle, the image has the tags `0.1.0`, `0.1` and `latest`, `cosign verify` and `verify-blob` succeed, and the pulled image runs; ask the user to make the ghcr.io package public
