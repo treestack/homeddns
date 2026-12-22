@@ -13,7 +13,7 @@ The repository SHALL be usable as a Home Assistant add-on repository: adding `ht
 - **THEN** the store shows the add-on "HomeDDNS" for amd64 and aarch64 systems, the architectures Home Assistant still supports
 
 ### Requirement: Options
-The add-on SHALL offer an option for every server setting except the port and the options file path, and the server SHALL read the options as its settings. `dns_provider` SHALL offer `netcup_ccp` and `aws_route53`, and `dns_ttl` SHALL accept 30 to 86400.
+The add-on SHALL offer an option for every server setting except the port and the options file path, and the server SHALL read the options as its settings. `dns_provider` SHALL offer `netcup_ccp` and `aws_route53`, `dns_ttl` SHALL accept 30 to 86400, and `log_format` SHALL offer `auto`, `pretty`, `text` and `json` with default `auto`.
 
 #### Scenario: Configure Route53
 - **WHEN** a user selects `aws_route53`, enters access keys and a zone ID and starts the add-on
