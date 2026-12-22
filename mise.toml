@@ -42,3 +42,13 @@ for tags in single_provider,netcup_ccp single_provider,aws_route53 single_provid
   go test -tags "${tags}" ./...
 done
 '''
+
+[tasks."test:route53"]
+description = "Live check against a real Route53 zone (needs AWS credentials and ROUTE53_TEST_HOSTNAME)"
+run = '''
+if [ -z "${ROUTE53_TEST_HOSTNAME}" ]; then
+  echo "Set ROUTE53_TEST_HOSTNAME to an unused name in one of your hosted zones" >&2
+  exit 1
+fi
+go test -tags live -count=1 -run TestLive -v ./internal/provider/route53/
+'''

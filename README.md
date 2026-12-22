@@ -6,7 +6,7 @@ already own, through that domain's DNS provider.
 
 Inspired by markussiebert's original HomeDDNS.
 
-Supported DNS providers: `netcup_ccp` (netcup CCP API).
+Supported DNS providers: `netcup_ccp` (netcup CCP API) and `aws_route53` (AWS Route53).
 
 ## Usage
 
@@ -102,6 +102,51 @@ api_password = ...
 
 netcup sets TTLs per zone, so `DNS_TTL` has no effect with this provider.
 
+### AWS Route53
+
+Set `DNS_PROVIDER=aws_route53` (or `route53`). Credentials come from the
+standard AWS chain: environment, `~/.aws`, IRSA/web identity, instance or
+container roles. These settings, also accepted from the Home Assistant
+options, take precedence:
+
+| Setting | Description |
+|---|---|
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | static access keys (both needed) |
+| `AWS_SESSION_TOKEN` | session token for temporary keys |
+| `AWS_REGION` | SDK region; Route53 is global, default `us-east-1` |
+| `ROUTE53_ZONE_ID` | use this hosted zone for every update and skip zone discovery (`/hostedzone/` prefix allowed) |
+
+Without `ROUTE53_ZONE_ID`, the zone of a hostname is the public hosted zone
+with the longest matching name, so a delegated `dyn.example.com` zone wins
+over `example.com`. Private zones are ignored. Records get `DNS_TTL`; an
+update replaces a multi-value record set with the single new address. Alias
+and routing-policy records are never changed.
+
+IAM policy with zone discovery:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "route53:ListHostedZones", "Resource": "*" },
+    {
+      "Effect": "Allow",
+      "Action": ["route53:ListResourceRecordSets", "route53:ChangeResourceRecordSets"],
+      "Resource": "arn:aws:route53:::hostedzone/*"
+    }
+  ]
+}
+```
+
+With `ROUTE53_ZONE_ID`, `ListHostedZones` is not needed and the resource can
+be the single zone, e.g. `arn:aws:route53:::hostedzone/Z0123456789ABC`. The
+condition key `route53:ChangeResourceRecordSetsNormalizedRecordNames` can
+restrict the names further.
+
+On EKS, use IRSA: annotate the pod's service account with
+`eks.amazonaws.com/role-arn` for a role with the policy above; no keys are
+needed.
+
 ## Development
 
 All tasks run through [mise](https://mise.jdx.dev/), which also installs the
@@ -111,12 +156,16 @@ pinned Go version:
 mise install        # install the toolchain
 mise run test       # run all tests
 mise run test:tags  # test the single-provider build variants
+ROUTE53_TEST_HOSTNAME=ddns-test.example.com mise run test:route53
+                    # live check against your Route53 zone (unused hostname; cleans up)
 mise run build      # build ./homeddns (static, version "dev")
 mise run run        # run the server with settings from the environment
 ```
 
 Set `VERSION` to stamp a version into the binary (`VERSION=1.0.0 mise run build`)
-and `TAGS` to build with a single provider (`TAGS=single_provider,netcup_ccp mise run build`).
+and `TAGS` to build with a single provider (`TAGS=single_provider,netcup_ccp` or
+`TAGS=single_provider,aws_route53`). A netcup-only build does not contain the
+AWS SDK and is about 5 MB smaller.
 
 ### Adding a provider
 
