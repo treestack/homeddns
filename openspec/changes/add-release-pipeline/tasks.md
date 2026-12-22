@@ -13,7 +13,7 @@
 ## 3. Workflows
 
 - [x] 3.1 Add `.github/workflows/ci.yml` with read-only permissions running all checks through mise, actions pinned to commit SHAs; verify with `mise run lint:actions` and by running the same tasks locally
-- [ ] 3.2 Add `.github/workflows/release.yml` (tag filter, test job, release job with the needed permissions, ghcr.io login, buildx); verify with `mise run lint:actions`
+- [x] 3.2 Add `.github/workflows/release.yml` (tag filter, test job, release job with the needed permissions, ghcr.io login, buildx); verify with `mise run lint:actions`
 
 ## 4. Docs
 
