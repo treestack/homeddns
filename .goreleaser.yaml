@@ -106,3 +106,27 @@ dockers_v2:
       org.opencontainers.image.revision: "{{ .FullCommit }}"
       org.opencontainers.image.created: "{{ .CommitDate }}"
     annotations: *oci
+
+  - id: homeddns-addon
+    ids: [homeddns]
+    dockerfile: Dockerfile.addon
+    images:
+      - ghcr.io/treestack/homeddns-addon
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}{{ .Major }}.{{ .Minor }}{{ end }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      io.hass.type: addon
+      io.hass.name: HomeDDNS
+      io.hass.description: Self-hosted DynDNS server for netcup and AWS Route53
+      io.hass.url: https://github.com/treestack/homeddns
+      io.hass.version: "{{ .Version }}"
+      org.opencontainers.image.title: HomeDDNS Home Assistant add-on
+      org.opencontainers.image.source: https://github.com/treestack/homeddns
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"

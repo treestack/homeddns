@@ -1,0 +1,19 @@
+# Home Assistant add-on image: built by GoReleaser (dockers_v2) from the same
+# release binaries as the main image. It runs as root, because the Supervisor
+# provides /data/options.json and /ssl owned by root (keys often mode 0600).
+ARG BASE=gcr.io/distroless/static-debian13:latest@sha256:4c2cd1dee442c9a99924a378c7c126fac8fef14771579ef567c3f2bdd7a5122a
+
+# One stage per platform, only to set Home Assistant's architecture name.
+FROM ${BASE} AS base-amd64
+LABEL io.hass.arch="amd64"
+
+FROM ${BASE} AS base-arm64
+LABEL io.hass.arch="aarch64"
+
+FROM base-${TARGETARCH}
+ARG TARGETPLATFORM
+COPY ${TARGETPLATFORM}/homeddns /homeddns
+
+ENV ADDON_OPTIONS_PATH=/data/options.json
+EXPOSE 8053
+ENTRYPOINT ["/homeddns"]

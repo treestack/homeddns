@@ -7,7 +7,7 @@
 
 ## 2. Add-on image
 
-- [ ] 2.1 Add `Dockerfile.addon` and a second `dockers_v2` entry; verify with a snapshot that the add-on images build for all three platforms, run as root, carry the `io.hass.*` labels, and that the local-architecture image started with a sample `/data/options.json` and a root-only key in `/ssl` serves HTTPS and answers `/health`
+- [x] 2.1 Add `Dockerfile.addon` and a second `dockers_v2` entry; verify with a snapshot that the add-on images build for all three platforms, run as root, carry the `io.hass.*` labels, and that the local-architecture image started with a sample `/data/options.json` and a root-only key in `/ssl` serves HTTPS and answers `/health`
 
 ## 3. CI and release
 
