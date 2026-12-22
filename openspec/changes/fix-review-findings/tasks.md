@@ -8,4 +8,4 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Run `mise run fmt:check`, `go vet ./...`, `mise run test`, `mise run test:race` and `openspec validate fix-review-findings --strict`; verify all pass
+- [x] 2.1 Run `mise run fmt:check`, `go vet ./...`, `mise run test`, `mise run test:race` and `openspec validate fix-review-findings --strict`; verify all pass
