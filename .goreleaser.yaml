@@ -1,0 +1,59 @@
+# GoReleaser configuration: release binaries, archives, checksums, SBOMs,
+# container image and signatures. Run locally with mise run release:snapshot.
+version: 2
+
+project_name: homeddns
+
+builds:
+  - id: homeddns
+    binary: homeddns
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64, arm]
+    goarm: ["7"]
+    flags: [-trimpath]
+    tags: [netgo]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: homeddns
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+sboms:
+  - artifacts: archive
+    documents:
+      - "{{ .ArtifactName }}.sbom.json"
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^docs(\\(.*\\))?:"
+      - "^test(\\(.*\\))?:"
+      - "^chore(\\(.*\\))?:"
+  groups:
+    - title: Features
+      regexp: "^feat(\\(.*\\))?!?:"
+      order: 0
+    - title: Fixes
+      regexp: "^fix(\\(.*\\))?!?:"
+      order: 1
+    - title: Other changes
+      order: 999
+
+release:
+  prerelease: auto
