@@ -78,3 +78,10 @@ Each GitHub release SHALL contain a changelog of the commits since the previous 
 #### Scenario: First release
 - **WHEN** `v0.1.0` is published
 - **THEN** its release notes list the feature and fix commits up to that tag
+
+### Requirement: Add-on image release
+Each release SHALL also publish `ghcr.io/treestack/homeddns-addon` for linux/amd64 and linux/arm64, with the same tag rules and the same keyless cosign signature as the main image.
+
+#### Scenario: Verify the add-on image
+- **WHEN** a user runs `cosign verify` on `ghcr.io/treestack/homeddns-addon:0.2.0` with the release workflow identity and the GitHub OIDC issuer
+- **THEN** the verification succeeds

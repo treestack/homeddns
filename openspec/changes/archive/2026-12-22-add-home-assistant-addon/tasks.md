@@ -16,4 +16,4 @@
 
 ## 4. Live verification (each step only with the user's OK)
 
-- [ ] 4.1 Release a pre-release (e.g. `v0.2.0-rc.1`, add-on version set accordingly); verify both images are signed, and ask the user to install the add-on on their Home Assistant and confirm it starts, reads its options and answers an update
+- [x] 4.1 Release a pre-release (e.g. `v0.2.0-rc.1`, add-on version set accordingly); verify both images are signed, and ask the user to install the add-on on their Home Assistant and confirm it starts, reads its options and answers an update
