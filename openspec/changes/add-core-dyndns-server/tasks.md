@@ -19,9 +19,9 @@
 
 ## 4. Configuration
 
-- [ ] 4.1 Implement the settings lookup in `internal/config`: Home Assistant options file (key mapping, text conversion, non-empty option wins, problems logged as warnings with permission hint); verify with tests using temp files for precedence, empty fall-through, invalid JSON and missing file
-- [ ] 4.2 Implement `Config` loading and validation: required auth settings, `PORT` 1–65535, positive `DNS_TTL`, booleans, `DOMAIN` normalisation, `ALLOWED_HOSTNAMES`, `TRUSTED_PROXIES` (via `clientip` parsing from 6.1, or a parse function placed here and reused), cert path resolution and existence check, provider selection; verify each configuration spec scenario with a test
-- [ ] 4.3 Log the configuration summary without secrets; verify with a log-capture test that no configured secret value appears at debug level
+- [x] 4.1 Implement the settings lookup in `internal/config`: Home Assistant options file (key mapping, text conversion, non-empty option wins, problems logged as warnings with permission hint); verify with tests using temp files for precedence, empty fall-through, invalid JSON and missing file
+- [x] 4.2 Implement `Config` loading and validation: required auth settings, `PORT` 1–65535, positive `DNS_TTL`, booleans, `DOMAIN` normalisation, `ALLOWED_HOSTNAMES`, `TRUSTED_PROXIES` (via `clientip` parsing from 6.1, or a parse function placed here and reused), cert path resolution and existence check, provider selection; verify each configuration spec scenario with a test
+- [x] 4.3 Log the configuration summary without secrets; verify with a log-capture test that no configured secret value appears at debug level
 
 ## 5. Hostname policy
 

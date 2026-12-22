@@ -1,0 +1,146 @@
+package config
+
+import (
+	"fmt"
+	"log/slog"
+	"net/netip"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/treestack/homeddns/internal/clientip"
+	"github.com/treestack/homeddns/internal/hostname"
+	"github.com/treestack/homeddns/internal/logging"
+	"github.com/treestack/homeddns/internal/provider"
+)
+
+// Defaults for optional settings.
+const (
+	DefaultPort     = 8053
+	DefaultTTL      = 60
+	DefaultCertFile = "/ssl/fullchain.pem"
+	DefaultKeyFile  = "/ssl/privkey.pem"
+	sslDir          = "/ssl/"
+)
+
+// Config is the validated configuration.
+type Config struct {
+	Port               int
+	Username           string
+	Password           string
+	Provider           string // registered provider name
+	Domain             string // optional zone, lower case without trailing dot
+	TTL                int
+	AllowedHostnames   hostname.Allowlist
+	TrustedProxies     []netip.Prefix
+	AllowPrivateIPs    bool
+	CleanupStaleRecord bool
+	TLS                bool
+	CertFile           string
+	KeyFile            string
+
+	// Settings is the lookup providers read their own settings from.
+	Settings provider.Settings
+}
+
+// Load reads the settings (Home Assistant options file named by
+// ADDON_OPTIONS_PATH, then the environment), applies LOG_LEVEL and
+// validates everything. getenv is the process environment lookup.
+func Load(registry *provider.Registry, getenv func(string) string) (*Config, error) {
+	// The environment's level applies while the options file is read; the
+	// final level may come from the options file itself.
+	logging.SetLevel(getenv("LOG_LEVEL"))
+	var options map[string]string
+	if path := getenv("ADDON_OPTIONS_PATH"); path != "" {
+		options = LoadOptions(path)
+	}
+	settings := NewSettings(options, getenv)
+	logging.SetLevel(settings("LOG_LEVEL"))
+
+	config := &Config{Settings: settings}
+	var err error
+
+	if config.Username = settings("AUTH_USERNAME"); config.Username == "" {
+		return nil, fmt.Errorf("AUTH_USERNAME is required")
+	}
+	if config.Password = settings("AUTH_PASSWORD"); config.Password == "" {
+		return nil, fmt.Errorf("AUTH_PASSWORD is required")
+	}
+	if config.Port, err = intSetting(settings, "PORT", DefaultPort, 1, 65535); err != nil {
+		return nil, err
+	}
+	if config.TTL, err = intSetting(settings, "DNS_TTL", DefaultTTL, 1, 0); err != nil {
+		return nil, err
+	}
+	if config.Provider, err = registry.Resolve(settings("DNS_PROVIDER")); err != nil {
+		return nil, err
+	}
+
+	config.Domain = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(settings("DOMAIN"))), ".")
+	config.AllowedHostnames = hostname.ParseAllowlist(settings("ALLOWED_HOSTNAMES"))
+	if config.TrustedProxies, err = clientip.ParsePrefixes(settings("TRUSTED_PROXIES")); err != nil {
+		return nil, fmt.Errorf("invalid TRUSTED_PROXIES: %w", err)
+	}
+	config.AllowPrivateIPs = boolSetting(settings, "ALLOW_PRIVATE_IPS")
+	config.CleanupStaleRecord = boolSetting(settings, "CLEANUP_STALE_RECORD")
+
+	config.TLS = boolSetting(settings, "SSL")
+	config.CertFile = certPath(settings("CERTFILE"), DefaultCertFile)
+	config.KeyFile = certPath(settings("KEYFILE"), DefaultKeyFile)
+	if config.TLS {
+		for _, file := range []string{config.CertFile, config.KeyFile} {
+			if _, err := os.Stat(file); err != nil {
+				return nil, fmt.Errorf("TLS file %s not found: %w", file, err)
+			}
+		}
+	}
+
+	config.logSummary()
+	return config, nil
+}
+
+// intSetting parses an integer setting. max 0 means no upper bound.
+func intSetting(settings provider.Settings, name string, fallback, min, max int) (int, error) {
+	text := strings.TrimSpace(settings(name))
+	if text == "" {
+		return fallback, nil
+	}
+	value, err := strconv.Atoi(text)
+	if err != nil || value < min || (max > 0 && value > max) {
+		if max > 0 {
+			return 0, fmt.Errorf("invalid %s %q: must be a number from %d to %d", name, text, min, max)
+		}
+		return 0, fmt.Errorf("invalid %s %q: must be a number of at least %d", name, text, min)
+	}
+	return value, nil
+}
+
+// boolSetting is true for "true" or "1", case-insensitively.
+func boolSetting(settings provider.Settings, name string) bool {
+	value := strings.ToLower(strings.TrimSpace(settings(name)))
+	return value == "true" || value == "1"
+}
+
+// certPath resolves a certificate setting; relative paths are below /ssl/.
+func certPath(value, fallback string) string {
+	value = strings.TrimSpace(value)
+	switch {
+	case value == "":
+		return fallback
+	case strings.HasPrefix(value, "/"):
+		return value
+	default:
+		return sslDir + value
+	}
+}
+
+func (c *Config) logSummary() {
+	slog.Info("configuration loaded",
+		"provider", c.Provider, "domain", c.Domain, "port", c.Port, "ttl", c.TTL, "tls", c.TLS)
+	slog.Debug("configuration details",
+		"allowed_hostnames", strings.Join(c.AllowedHostnames, ","),
+		"trusted_proxies", fmt.Sprint(c.TrustedProxies),
+		"allow_private_ips", c.AllowPrivateIPs,
+		"cleanup_stale_record", c.CleanupStaleRecord,
+		"certfile", c.CertFile, "keyfile", c.KeyFile)
+}
