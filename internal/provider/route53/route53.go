@@ -171,10 +171,12 @@ func (c *Client) find(ctx context.Context, zoneID, name, recordType string) (*ty
 	return &set, nil
 }
 
-func (c *Client) change(ctx context.Context, zoneID string, action types.ChangeAction, set *types.ResourceRecordSet) error {
+// change sends one change batch; Route53 applies a batch completely or not
+// at all.
+func (c *Client) change(ctx context.Context, zoneID string, changes ...types.Change) error {
 	_, err := c.api.ChangeResourceRecordSets(ctx, &route53.ChangeResourceRecordSetsInput{
 		HostedZoneId: aws.String(zoneID),
-		ChangeBatch:  &types.ChangeBatch{Changes: []types.Change{{Action: action, ResourceRecordSet: set}}},
+		ChangeBatch:  &types.ChangeBatch{Changes: changes},
 	})
 	return err
 }
@@ -232,7 +234,10 @@ func (c *Client) Upsert(ctx context.Context, _ string, record provider.Record) (
 	case !errors.Is(err, provider.ErrNotFound):
 		return false, wrap("read", record.Name, record.Type, err)
 	}
-	if err := c.change(ctx, zoneID, types.ChangeActionUpsert, recordSet(record.Name, record.Type, ttl, record.Value)); err != nil {
+	if err := c.change(ctx, zoneID, types.Change{
+		Action:            types.ChangeActionUpsert,
+		ResourceRecordSet: recordSet(record.Name, record.Type, ttl, record.Value),
+	}); err != nil {
 		return false, wrap("update", record.Name, record.Type, err)
 	}
 	return true, nil
@@ -260,11 +265,19 @@ func (c *Client) Delete(ctx context.Context, _ string, record provider.Record) e
 	case len(remaining) == len(vals):
 		return provider.ErrNotFound
 	case len(remaining) == 0:
-		// Route53 deletes a set only if the request matches it exactly.
-		err = c.change(ctx, zoneID, types.ChangeActionDelete, existing)
+		// Route53 deletes a set only if the request matches it exactly, so
+		// a set changed since it was read is left alone.
+		err = c.change(ctx, zoneID, types.Change{Action: types.ChangeActionDelete, ResourceRecordSet: existing})
 	default:
-		err = c.change(ctx, zoneID, types.ChangeActionUpsert,
-			recordSet(record.Name, record.Type, aws.ToInt64(existing.TTL), remaining...))
+		// Delete the set as read and create it with the remaining values in
+		// one batch: if the set changed in the meantime, the DELETE fails
+		// and the whole batch is rejected, so nothing newer is overwritten.
+		err = c.change(ctx, zoneID,
+			types.Change{Action: types.ChangeActionDelete, ResourceRecordSet: existing},
+			types.Change{
+				Action:            types.ChangeActionCreate,
+				ResourceRecordSet: recordSet(record.Name, record.Type, aws.ToInt64(existing.TTL), remaining...),
+			})
 	}
 	if err != nil {
 		return wrap("delete", record.Name, record.Type, err)

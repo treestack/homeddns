@@ -137,6 +137,25 @@ func TestDelete(t *testing.T) {
 	}
 }
 
+func TestDeleteDoesNotOverwriteConcurrentChange(t *testing.T) {
+	client, api := testClient()
+	api.addSet("ZEXAMPLE", "home.example.com", "A", 300, "198.51.0.10", "198.51.0.11")
+	// Another update replaces the set after the delete has read it.
+	api.beforeChange = func() {
+		api.beforeChange = nil
+		if _, err := client.Upsert(ctx, "example.com", record("home.example.com", "A", "198.51.0.30", 60)); err != nil {
+			t.Errorf("concurrent update: %v", err)
+		}
+	}
+	err := client.Delete(ctx, "example.com", record("home.example.com", "A", "198.51.0.10", 0))
+	if err == nil || errors.Is(err, provider.ErrNotFound) {
+		t.Fatalf("Delete = %v, want a failed change", err)
+	}
+	if vals, ttl, _ := api.set("ZEXAMPLE", "home.example.com", "A"); !slices.Equal(vals, []string{"198.51.0.30"}) || ttl != 60 {
+		t.Fatalf("set = %v ttl %d, want the concurrent update kept", vals, ttl)
+	}
+}
+
 func TestAPIErrorsNameOperationAndHostname(t *testing.T) {
 	client, api := testClient()
 	api.changeErr = errors.New("AccessDenied: not authorized to perform route53:ChangeResourceRecordSets")

@@ -25,6 +25,9 @@ type fakeAPI struct {
 	listCalls int
 	changes   []types.Change
 	changeErr error
+	// beforeChange runs at the start of ChangeResourceRecordSets, without
+	// the lock, to simulate a concurrent change between read and write.
+	beforeChange func()
 }
 
 func newFakeAPI() *fakeAPI {
@@ -110,34 +113,46 @@ func (f *fakeAPI) ListResourceRecordSets(_ context.Context, in *route53.ListReso
 	return out, nil
 }
 
+// ChangeResourceRecordSets applies a batch completely or not at all, like
+// Route53.
 func (f *fakeAPI) ChangeResourceRecordSets(_ context.Context, in *route53.ChangeResourceRecordSetsInput, _ ...func(*route53.Options)) (*route53.ChangeResourceRecordSetsOutput, error) {
+	if f.beforeChange != nil {
+		f.beforeChange()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.changeErr != nil {
 		return nil, f.changeErr
 	}
 	zoneID := aws.ToString(in.HostedZoneId)
+	sets := slices.Clone(f.sets[zoneID])
 	for _, change := range in.ChangeBatch.Changes {
-		f.changes = append(f.changes, change)
 		wanted := *change.ResourceRecordSet
 		wanted.Name = aws.String(escape(*wanted.Name))
-		index := slices.IndexFunc(f.sets[zoneID], func(s types.ResourceRecordSet) bool { return sortKey(s) == sortKey(wanted) })
+		index := slices.IndexFunc(sets, func(s types.ResourceRecordSet) bool { return sortKey(s) == sortKey(wanted) })
 		switch change.Action {
 		case types.ChangeActionUpsert:
 			if index >= 0 {
-				f.sets[zoneID][index] = wanted
+				sets[index] = wanted
 			} else {
-				f.sets[zoneID] = append(f.sets[zoneID], wanted)
+				sets = append(sets, wanted)
 			}
+		case types.ChangeActionCreate:
+			if index >= 0 {
+				return nil, errors.New("InvalidChangeBatch: record set already exists")
+			}
+			sets = append(sets, wanted)
 		case types.ChangeActionDelete:
-			if index < 0 || !sameSet(f.sets[zoneID][index], wanted) {
+			if index < 0 || !sameSet(sets[index], wanted) {
 				return nil, fmt.Errorf("InvalidChangeBatch: delete does not match the existing record set")
 			}
-			f.sets[zoneID] = slices.Delete(f.sets[zoneID], index, index+1)
+			sets = slices.Delete(sets, index, index+1)
 		default:
 			return nil, errors.New("unsupported action")
 		}
 	}
+	f.sets[zoneID] = sets
+	f.changes = append(f.changes, in.ChangeBatch.Changes...)
 	return &route53.ChangeResourceRecordSetsOutput{}, nil
 }
 
