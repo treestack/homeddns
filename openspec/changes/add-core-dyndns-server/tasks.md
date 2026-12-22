@@ -2,7 +2,7 @@
 
 ## 1. Project setup
 
-- [ ] 1.1 Add `LICENSE` (MIT, "Copyright (c) 2026 The HomeDDNS contributors") and verify the file contains the full MIT text
+- [x] 1.1 Add `LICENSE` (MIT, "Copyright (c) 2026 The HomeDDNS contributors") and verify the file contains the full MIT text
 - [ ] 1.2 Create `go.mod` (module `github.com/treestack/homeddns`) and `mise.toml` pinning Go, with `CGO_ENABLED=0` and tasks `fmt`, `tidy`, `test`, `build` (static, `-trimpath -ldflags "-s -w -X main.version=…"`), `run`; verify `mise run build` produces a binary from a stub `main.go`
 - [ ] 1.3 Add `.gitignore` (binaries, `dist/`, `.env.local`) and a short `README.md` covering build, test and run with mise; verify `git status` shows no build artifacts after `mise run build`
 
