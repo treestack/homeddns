@@ -2,7 +2,9 @@ package logging
 
 import (
 	"bytes"
+	"encoding/json"
 	"log/slog"
+	"os"
 	"strings"
 	"testing"
 )
@@ -78,5 +80,57 @@ func TestRedact(t *testing.T) {
 		if (got == Hidden) != test.hidden {
 			t.Errorf("Redact(%q) = %q, want hidden=%v", test.name, got, test.hidden)
 		}
+	}
+}
+
+func TestFormats(t *testing.T) {
+	var buffer bytes.Buffer
+	Init(&buffer)
+	t.Cleanup(func() { Init(os.Stderr); SetLevel("info") })
+	SetLevel("debug")
+	for _, format := range []string{"auto", "text", "pretty", "json"} {
+		t.Run(format, func(t *testing.T) {
+			buffer.Reset()
+			if err := SetFormat(format); err != nil {
+				t.Fatal(err)
+			}
+			slog.Info("record updated", "hostname", "home.example.com", "ttl", 60)
+			out := buffer.String()
+			switch format {
+			case "json":
+				var entry map[string]any
+				if err := json.Unmarshal(buffer.Bytes(), &entry); err != nil {
+					t.Fatal(err)
+				}
+				if entry["level"] != "INFO" || entry["msg"] != "record updated" || entry["hostname"] != "home.example.com" || entry["ttl"] != float64(60) || entry["time"] == nil {
+					t.Fatalf("unexpected JSON: %v", entry)
+				}
+			case "pretty":
+				if !strings.Contains(out, "INFO   record updated  hostname=home.example.com ttl=60") || strings.Contains(out, "\x1b[") {
+					t.Fatalf("unexpected pretty output: %q", out)
+				}
+			default:
+				if !strings.Contains(out, "level=INFO msg=\"record updated\" hostname=home.example.com ttl=60") {
+					t.Fatalf("unexpected text output: %q", out)
+				}
+			}
+		})
+	}
+	if err := SetFormat("invalid"); err == nil {
+		t.Fatal("accepted invalid format")
+	}
+}
+
+func TestPrettyEscapesMessageAndFields(t *testing.T) {
+	var buffer bytes.Buffer
+	Init(&buffer)
+	t.Cleanup(func() { Init(os.Stderr); SetLevel("info") })
+	if err := SetFormat("pretty"); err != nil {
+		t.Fatal(err)
+	}
+	slog.Warn("quoted \"message\"\nnext", "detail", "untrusted\nvalue")
+	out := buffer.String()
+	if strings.Count(out, "\n") != 1 || !strings.Contains(out, `quoted \"message\"\nnext`) || !strings.Contains(out, `detail="untrusted\nvalue"`) {
+		t.Fatalf("unexpected pretty output: %q", out)
 	}
 }

@@ -54,10 +54,16 @@ func LoadOptions(path string) map[string]string {
 		}
 		text := optionText(value)
 		options[name] = text
+	}
+	return options
+}
+
+// logOptions runs after the final level and format have been selected.
+func logOptions(path string, options map[string]string) {
+	for name, text := range options {
 		slog.Debug("Home Assistant option", "name", name, "value", logging.Redact(name, text))
 	}
 	slog.Info("loaded Home Assistant options", "path", path, "count", len(options))
-	return options
 }
 
 // optionText converts a JSON value to the text a setting would have in

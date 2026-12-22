@@ -47,15 +47,24 @@ type Config struct {
 // ADDON_OPTIONS_PATH, then the environment), applies LOG_LEVEL and
 // validates everything. getenv is the process environment lookup.
 func Load(registry *provider.Registry, getenv func(string) string) (*Config, error) {
-	// The environment's level applies while the options file is read; the
-	// final level may come from the options file itself.
+	// The environment controls diagnostics while reading the options file.
 	logging.SetLevel(getenv("LOG_LEVEL"))
+	if err := logging.SetFormat(getenv("LOG_FORMAT")); err != nil {
+		_ = logging.SetFormat("auto")
+	}
 	var options map[string]string
-	if path := getenv("ADDON_OPTIONS_PATH"); path != "" {
+	path := getenv("ADDON_OPTIONS_PATH")
+	if path != "" {
 		options = LoadOptions(path)
 	}
 	settings := NewSettings(options, getenv)
 	logging.SetLevel(settings("LOG_LEVEL"))
+	if err := logging.SetFormat(settings("LOG_FORMAT")); err != nil {
+		return nil, err
+	}
+	if options != nil {
+		logOptions(path, options)
+	}
 
 	config := &Config{Settings: settings}
 	var err error

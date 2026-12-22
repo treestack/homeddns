@@ -3,6 +3,7 @@ package config
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -260,5 +261,23 @@ func TestLogLevelFromOptions(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "configuration details") {
 		t.Errorf("debug level from options not applied:\n%s", logs)
+	}
+}
+
+func TestLogFormatFromOptions(t *testing.T) {
+	logs := captureLogs(t)
+	path := writeOptions(t, `{"log_format":"json","log_level":"debug","auth_password":"secret-test"}`)
+	_, err := Load(testRegistry(), env(map[string]string{"ADDON_OPTIONS_PATH": path, "LOG_FORMAT": "text"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatalf("non-JSON log: %q", line)
+		}
+	}
+	if strings.Contains(logs.String(), "secret-test") || !strings.Contains(logs.String(), logging.Hidden) {
+		t.Fatalf("redaction failed: %s", logs)
 	}
 }
