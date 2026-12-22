@@ -57,3 +57,28 @@ changelog:
 
 release:
   prerelease: auto
+
+dockers_v2:
+  - id: homeddns
+    ids: [homeddns]
+    dockerfile: Dockerfile
+    images:
+      - ghcr.io/treestack/homeddns
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}{{ .Major }}.{{ .Minor }}{{ end }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+      - linux/arm/v7
+    labels: &oci
+      org.opencontainers.image.title: HomeDDNS
+      org.opencontainers.image.description: Self-hosted DynDNS server for routers and other dyndns2 clients
+      org.opencontainers.image.source: https://github.com/treestack/homeddns
+      org.opencontainers.image.url: https://github.com/treestack/homeddns
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.created: "{{ .CommitDate }}"
+    annotations: *oci
