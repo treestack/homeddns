@@ -48,8 +48,8 @@
 
 ## 9. HTTP server
 
-- [ ] 9.1 Implement the mux in `internal/server`: `/health` (any method, no auth), `/nic/update` and catch-all path endpoint behind auth, GET-only (405), request → update input (hostname from query or decoded path, client address from resolver), result → `text/plain` response with status codes and address suffix per endpoint kind; verify with `httptest` tests for each update-api scenario
-- [ ] 9.2 Implement the server lifecycle: dual-stack listen on `:<port>`, optional TLS, 15/15/60 s timeouts, SIGINT/SIGTERM graceful shutdown within 30 s, provider `Close` on shutdown and on listen failure, empty-allowlist startup warning; verify with a test that a busy port returns an error and closes the fake provider, and a test that shutdown closes the provider
+- [x] 9.1 Implement the mux in `internal/server`: `/health` (any method, no auth), `/nic/update` and catch-all path endpoint behind auth, GET-only (405), request → update input (hostname from query or decoded path, client address from resolver), result → `text/plain` response with status codes and address suffix per endpoint kind; verify with `httptest` tests for each update-api scenario
+- [x] 9.2 Implement the server lifecycle: dual-stack listen on `:<port>`, optional TLS, 15/15/60 s timeouts, SIGINT/SIGTERM graceful shutdown within 30 s, provider `Close` on shutdown and on listen failure, empty-allowlist startup warning; verify with a test that a busy port returns an error and closes the fake provider, and a test that shutdown closes the provider
 
 ## 10. netcup provider
 
