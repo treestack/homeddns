@@ -28,6 +28,15 @@ the server on port 8053. Arguments are passed to the binary, for example
 `docker run --rm ghcr.io/treestack/homeddns version`. For TLS, mount your
 certificates at `/ssl/`.
 
+### Home Assistant add-on
+
+Add `https://github.com/treestack/homeddns` as a repository in Home
+Assistant's add-on store (called "apps" in newer versions; ⋮ → Repositories),
+install **HomeDDNS** and configure it on its Configuration tab; the Documentation tab explains every option. The add-on runs on amd64
+and aarch64 systems, uses the image `ghcr.io/treestack/homeddns-addon`
+(available from v0.2.0) and can serve HTTPS with certificates from Home
+Assistant's `/ssl` folder.
+
 ### Kubernetes
 
 Kustomize manifests are in [`deploy/kubernetes`](deploy/kubernetes): a base
@@ -252,16 +261,18 @@ CI runs these checks for every push to `main` and every pull request.
 
 ### Releasing
 
-1. Set the image tag in `deploy/kubernetes/base/kustomization.yaml` to the new
-   version, commit, push and make sure CI passes on `main`. The release
-   workflow fails if the tag does not match.
+1. Set the new version in `deploy/kubernetes/base/kustomization.yaml`
+   (`newTag`) and `homeddns/config.yaml` (`version`), commit, push and make
+   sure CI passes on `main`. The release workflow fails if either does not
+   match the tag (`TAG=v0.2.0 mise run release:versions` checks it locally).
 2. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`. A suffix such as
    `v0.2.0-rc.1` makes a pre-release.
 3. The release workflow runs the checks again, then GoReleaser publishes the
    GitHub release with the changelog, the archives, SBOMs, checksums and
-   signatures, and pushes and signs the image.
-4. After the very first release, make the `homeddns` package public once in
-   the organisation's package settings on GitHub.
+   signatures, and pushes and signs both images.
+4. After the first release of a new image (`homeddns-addon` from v0.2.0),
+   check that its ghcr.io package is public, and make it public in the
+   organisation's package settings on GitHub if not.
 
 ### Adding a provider
 
