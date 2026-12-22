@@ -155,17 +155,13 @@ pinned Go version:
 ```sh
 mise install        # install the toolchain
 mise run test       # run all tests
-mise run test:tags  # test the single-provider build variants
 ROUTE53_TEST_HOSTNAME=ddns-test.example.com mise run test:route53
                     # live check against your Route53 zone (unused hostname; cleans up)
 mise run build      # build ./homeddns (static, version "dev")
 mise run run        # run the server with settings from the environment
 ```
 
-Set `VERSION` to stamp a version into the binary (`VERSION=1.0.0 mise run build`)
-and `TAGS` to build with a single provider (`TAGS=single_provider,netcup_ccp` or
-`TAGS=single_provider,aws_route53`). A netcup-only build does not contain the
-AWS SDK and is about 5 MB smaller.
+Set `VERSION` to stamp a version into the binary (`VERSION=1.0.0 mise run build`).
 
 ### Adding a provider
 
@@ -173,8 +169,7 @@ AWS SDK and is about 5 MB smaller.
    calling `provider.Register("<name>", factory)` from `init`. Read settings
    only through the `provider.Settings` passed to the factory.
 2. Run `providertest.RunContract` against it in its tests.
-3. Add `provider_<name>.go` in the repository root (package `main`) with
-   `//go:build !single_provider || <name>` and a blank import of the package.
+3. Add a blank import of the package to `main.go`.
 
 ## License
 

@@ -26,22 +26,12 @@ description = "Build a static homeddns binary for the current platform"
 depends = ["fmt", "tidy"]
 run = '''
 VERSION="${VERSION:-dev}"
-go build -trimpath -tags "netgo${TAGS:+,$TAGS}" -ldflags="-s -w -X main.version=${VERSION}" -o homeddns .
+go build -trimpath -tags netgo -ldflags="-s -w -X main.version=${VERSION}" -o homeddns .
 '''
 
 [tasks.run]
 description = "Run the server (reads settings from the environment)"
 run = "go run . server"
-
-[tasks."test:tags"]
-description = "Test the single-provider build variants"
-run = '''
-for tags in single_provider,netcup_ccp single_provider,aws_route53 single_provider; do
-  echo "go test -tags ${tags}"
-  go vet -tags "${tags}" ./...
-  go test -tags "${tags}" ./...
-done
-'''
 
 [tasks."test:route53"]
 description = "Live check against a real Route53 zone (needs AWS credentials and ROUTE53_TEST_HOSTNAME)"
