@@ -28,8 +28,12 @@ func TestLive(t *testing.T) {
 	client := newClient(route53.NewFromConfig(cfg), os.Getenv("ROUTE53_ZONE_ID"))
 
 	for _, recordType := range []string{"A", "AAAA"} {
-		if existing, err := client.Get(ctx, "", name, recordType); !errors.Is(err, provider.ErrNotFound) {
-			t.Fatalf("%s already has a %s record (%v, %v); use an unused test hostname", name, recordType, existing.Value, err)
+		existing, err := client.Get(ctx, "", name, recordType)
+		switch {
+		case err == nil:
+			t.Fatalf("%s already has a %s record (%s); use an unused test hostname", name, recordType, existing.Value)
+		case !errors.Is(err, provider.ErrNotFound):
+			t.Fatalf("checking for an existing %s record: %v", recordType, err)
 		}
 	}
 	t.Cleanup(func() {
