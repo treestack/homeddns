@@ -24,7 +24,9 @@ The Supervisor starts an add-on from the image named in its `config.yaml`, at th
 ### Separate add-on image built from the release binary
 `Dockerfile.addon` copies the release binary onto the root variant of the distroless static base (pinned by digest), adds the `io.hass.type`, `io.hass.version`, `io.hass.name`, `io.hass.description` and `io.hass.url` labels, and sets `ADDON_OPTIONS_PATH=/data/options.json`. It is a second `dockers_v2` entry in GoReleaser, so it is built, pushed and signed in the same release. Alternative considered: running the main image as root, rejected because it weakens every non-add-on deployment.
 
-The image is one multi-platform image (`image: ghcr.io/treestack/homeddns-addon` without `{arch}`); the Supervisor pulls the platform that matches the host. No `io.hass.arch` label is set: a distroless build cannot derive Home Assistant's arch names (`aarch64`, `armv7`) per platform, and the Supervisor takes the supported architectures from `config.yaml`. This is checked on a real Home Assistant before the change is archived.
+The image is one multi-platform image for linux/amd64 and linux/arm64 (`image: ghcr.io/treestack/homeddns-addon` without `{arch}`); the Supervisor pulls the platform that matches the host. Home Assistant dropped armv7, armhf and i386 in 2025.12, so the add-on lists only `amd64` and `aarch64`.
+
+The Supervisor treats images without `io.hass.*` labels as legacy, so the image carries them, including `io.hass.arch` with Home Assistant's architecture names. The Dockerfile has one stage per platform (`amd64`, `arm64`) that only adds the matching label (`amd64`, `aarch64`) to the base, and the final stage starts from the stage for `TARGETARCH`; no `RUN` step is needed. Whether the Supervisor accepts the multi-platform image is checked on a real Home Assistant before the change is archived.
 
 ### No port option
 The old add-on had a `port` option. Changing it would move the listener inside the container while the Supervisor still maps container port 8053, which breaks the add-on. Users change the host port in the add-on's network settings instead.

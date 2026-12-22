@@ -11,7 +11,7 @@ The repository SHALL be usable as a Home Assistant add-on repository: adding `ht
 
 #### Scenario: Add the repository
 - **WHEN** a user adds `https://github.com/treestack/homeddns` as an add-on repository
-- **THEN** the store shows the add-on "HomeDDNS" for amd64, aarch64 and armv7 systems
+- **THEN** the store shows the add-on "HomeDDNS" for amd64 and aarch64 systems, the architectures Home Assistant still supports
 
 ### Requirement: Options
 The add-on SHALL offer an option for every server setting except the port and the options file path, and the server SHALL read the options as its settings. `dns_provider` SHALL offer `netcup_ccp` and `aws_route53`, and `dns_ttl` SHALL accept 30 to 86400.
@@ -53,7 +53,7 @@ The add-on SHALL mount Home Assistant's `/ssl` share read-only. With `ssl` enabl
 - **THEN** HomeDDNS serves HTTPS with that certificate
 
 ### Requirement: Add-on image
-The add-on SHALL use the image `ghcr.io/treestack/homeddns-addon`, which contains the same binary as the release archives, runs as root, and carries the labels `io.hass.type=addon` and `io.hass.version` with the release version.
+The add-on SHALL use the image `ghcr.io/treestack/homeddns-addon`, which contains the same binary as the release archives, runs as root, and carries the labels `io.hass.type=addon`, `io.hass.version` with the release version and `io.hass.arch` with Home Assistant's name for the image's architecture.
 
 #### Scenario: Same binary
 - **WHEN** a user runs `version` in the add-on image of release `v0.2.0`
