@@ -7,7 +7,7 @@
 
 ## 2. Release coupling
 
-- [ ] 2.1 Add a release-workflow step that fails when the base image tag differs from the pushed tag; verify the check script with a matching and a mismatching tag locally, and with actionlint
+- [x] 2.1 Add a release-workflow step that fails when the base image tag differs from the pushed tag; verify the check script with a matching and a mismatching tag locally, and with actionlint
 
 ## 3. Smoke test and docs
 

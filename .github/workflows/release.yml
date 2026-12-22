@@ -16,8 +16,20 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
+  versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - name: Versions match the tag
+        run: mise run release:versions
+        env:
+          TAG: ${{ github.ref_name }}
+
   release:
-    needs: ci
+    needs: [ci, versions]
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the GitHub release
