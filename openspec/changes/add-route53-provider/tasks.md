@@ -21,7 +21,7 @@
 
 - [x] 4.1 Add the live test (build tag `live`, skipped without `ROUTE53_TEST_HOSTNAME`) and `mise run test:route53`; verify it compiles with `go vet -tags live ./...` and skips cleanly without the variable
 - [x] 4.2 Extend `README.md`: Route53 settings (`DNS_PROVIDER`, AWS variables, `ROUTE53_ZONE_ID`), IAM policies with and without zone discovery, IRSA, the Route53-only build and `mise run test:route53`; verify every setting name matches the code
-- [ ] 4.3 Ask the user for a test hostname and run `mise run test:route53` with their OK; verify it passes and leaves no test records behind
+- [x] 4.3 Ask the user for a test hostname and run `mise run test:route53` with their OK; verify it passes and leaves no test records behind
 - [x] 4.4 Run `mise run fmt`, `go vet ./...`, `mise run test`, the race tests, `mise run test:tags` and `openspec validate add-route53-provider --strict`; verify all pass
 
 ## Workflow follow-up
