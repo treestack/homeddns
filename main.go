@@ -8,8 +8,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -28,14 +30,86 @@ var version = "dev"
 // serve runs the HTTP server; replaced in tests.
 var serve = server.Run
 
-const usage = `Usage:
-  homeddns [--list-providers] [command]
+const usage = `HomeDDNS · Self-hosted dynamic DNS
+
+Usage:
+  homeddns [command] [options]
 
 Commands:
-  server [--port N]                 run the DynDNS server (default)
-  update <hostname> [--type A|AAAA] set a record to this machine's public address
-  version                           print the version
+  server    Run the DynDNS server (default)
+  update    Update a record with this machine's public address
+  version   Print the version
+  help      Show help for a command
+
+Options:
+  --list-providers  List available DNS providers
+  -h, --help        Show help
+
+Examples:
+  homeddns server --port 8053
+  homeddns update home.example.com --type AAAA
+  homeddns help update
 `
+
+const serverUsage = `HomeDDNS · Run the DynDNS server
+
+Usage:
+  homeddns server [options]
+
+Options:
+  --port N    Listen on port N (overrides PORT; default 8053)
+  -h, --help  Show help
+
+Configuration:
+  Set AUTH_USERNAME, AUTH_PASSWORD and your DNS provider credentials.
+  Set LOG_LEVEL for verbosity and LOG_FORMAT for log output.
+`
+
+const updateUsage = `HomeDDNS · Update a DNS record
+
+Usage:
+  homeddns update <hostname> [options]
+
+Options:
+  --type A|AAAA  Address family (default A)
+  -h, --help     Show help
+
+Configuration:
+  Set DOMAIN and your DNS provider credentials.
+
+Examples:
+  homeddns update home.example.com
+  homeddns update home.example.com --type AAAA
+`
+
+const versionUsage = `HomeDDNS · Print the version
+
+Usage:
+  homeddns version
+`
+
+func printHelp(w io.Writer, command string) error {
+	var help string
+	switch command {
+	case "", "help":
+		help = usage
+	case "server":
+		help = serverUsage
+	case "update":
+		help = updateUsage
+	case "version":
+		help = versionUsage
+	default:
+		return usageError{fmt.Sprintf("unknown command %q", command)}
+	}
+	if logging.ColorEnabled(w) {
+		for _, heading := range []string{"Usage:", "Commands:", "Options:", "Configuration:", "Examples:"} {
+			help = strings.ReplaceAll(help, heading, "\x1b[1;36m"+heading+"\x1b[0m")
+		}
+	}
+	_, err := fmt.Fprint(w, help)
+	return err
+}
 
 // usageError is a command line mistake; it exits with status 2.
 type usageError struct{ message string }
@@ -77,6 +151,9 @@ func run(e env, args []string) error {
 	global.SetOutput(io.Discard)
 	listProviders := global.Bool("list-providers", false, "list the providers included in this build")
 	if err := global.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return printHelp(e.stdout, "")
+		}
 		return usageError{err.Error()}
 	}
 	if *listProviders {
@@ -91,7 +168,18 @@ func run(e env, args []string) error {
 		command, rest = rest[0], rest[1:]
 	}
 	switch command {
+	case "help":
+		if len(rest) > 1 {
+			return usageError{"help takes at most one command"}
+		}
+		if len(rest) == 1 && rest[0] != "-h" && rest[0] != "--help" {
+			return printHelp(e.stdout, rest[0])
+		}
+		return printHelp(e.stdout, "")
 	case "version":
+		if len(rest) == 1 && (rest[0] == "--help" || rest[0] == "-h") {
+			return printHelp(e.stdout, "version")
+		}
 		if len(rest) > 0 {
 			return usageError{"version takes no arguments"}
 		}
@@ -111,6 +199,9 @@ func runServer(e env, args []string) error {
 	flags.SetOutput(io.Discard)
 	port := flags.Int("port", 0, "port to listen on (overrides PORT)")
 	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return printHelp(e.stdout, flags.Name())
+		}
 		return usageError{err.Error()}
 	}
 	if flags.NArg() > 0 {
@@ -120,7 +211,17 @@ func runServer(e env, args []string) error {
 		return usageError{fmt.Sprintf("invalid --port %d", *port)}
 	}
 
-	cfg, err := config.Load(e.registry, e.getenv)
+	// --port takes precedence over PORT, also in the configuration summary.
+	getenv := e.getenv
+	if *port != 0 {
+		getenv = func(name string) string {
+			if name == "PORT" {
+				return strconv.Itoa(*port)
+			}
+			return e.getenv(name)
+		}
+	}
+	cfg, err := config.Load(e.registry, getenv)
 	if err != nil {
 		return err
 	}
@@ -134,6 +235,7 @@ func runServer(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	slog.Info("starting HomeDDNS", "version", version)
 	return serve(e.ctx, server.Config{
 		Port:           cfg.Port,
 		TLS:            cfg.TLS,
@@ -159,6 +261,9 @@ func runUpdate(e env, args []string) error {
 	recordType := flags.String("type", "A", "record type: A or AAAA")
 	// Allow flags before and after the hostname.
 	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return printHelp(e.stdout, flags.Name())
+		}
 		return usageError{err.Error()}
 	}
 	if flags.NArg() == 0 {
@@ -166,6 +271,9 @@ func runUpdate(e env, args []string) error {
 	}
 	name := flags.Arg(0)
 	if err := flags.Parse(flags.Args()[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return printHelp(e.stdout, "update")
+		}
 		return usageError{err.Error()}
 	}
 	if flags.NArg() > 0 {

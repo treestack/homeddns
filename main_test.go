@@ -78,6 +78,18 @@ func TestPortFlagOverridesSetting(t *testing.T) {
 	}
 }
 
+func TestSummaryShowsPortFlag(t *testing.T) {
+	h := newHarness(t, nil)
+	var logs bytes.Buffer
+	logging.Init(&logs)
+	if err := run(h.env, []string{"server", "--port", "18053"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(logs.String(), "msg=\"configuration loaded\"") || !strings.Contains(logs.String(), "port=18053") {
+		t.Fatalf("summary does not name the --port value:\n%s", logs.String())
+	}
+}
+
 func TestServerPassesSettings(t *testing.T) {
 	h := newHarness(t, map[string]string{
 		"DOMAIN": "example.com", "DNS_TTL": "120", "ALLOWED_HOSTNAMES": "home.example.com",
@@ -118,6 +130,37 @@ func TestListProvidersWithoutSettings(t *testing.T) {
 func TestBuildIncludesAllProviders(t *testing.T) {
 	if got := strings.Join(provider.Default.List(), ","); got != "aws_route53,netcup_ccp" {
 		t.Fatalf("providers = %s", got)
+	}
+}
+
+func TestHelpWithoutSettings(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--help"}, "Commands:"},
+		{[]string{"-h"}, "Commands:"},
+		{[]string{"help"}, "Commands:"},
+		{[]string{"help", "--help"}, "Commands:"},
+		{[]string{"server", "--help"}, "--port N"},
+		{[]string{"help", "server"}, "--port N"},
+		{[]string{"update", "--help"}, "--type A|AAAA"},
+		{[]string{"update", "home.example.com", "--help"}, "--type A|AAAA"},
+		{[]string{"help", "update"}, "--type A|AAAA"},
+		{[]string{"version", "--help"}, "Print the version"},
+	}
+	for _, test := range tests {
+		t.Run(strings.Join(test.args, " "), func(t *testing.T) {
+			h := newHarness(t, nil)
+			h.env.getenv = func(string) string { t.Fatal("help read configuration"); return "" }
+			var stderr bytes.Buffer
+			if code := exitCode(run(h.env, test.args), &stderr); code != 0 || stderr.Len() != 0 {
+				t.Fatalf("exit %d, stderr %q", code, stderr.String())
+			}
+			if out := h.stdout.String(); !strings.Contains(out, test.want) || strings.Contains(out, "\x1b[") {
+				t.Fatalf("unexpected help output %q", out)
+			}
+		})
 	}
 }
 
