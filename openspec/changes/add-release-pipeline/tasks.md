@@ -17,7 +17,7 @@
 
 ## 4. Docs
 
-- [ ] 4.1 README: installation from releases, running the image, verifying checksums and signatures, and the release flow (tag, push, make the package public after the first release); verify every command and name matches the configuration
+- [x] 4.1 README: installation from releases, running the image, verifying checksums and signatures, and the release flow (tag, push, make the package public after the first release); verify every command and name matches the configuration
 
 ## 5. Live verification (each step only with the user's OK)
 

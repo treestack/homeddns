@@ -8,6 +8,50 @@ Inspired by markussiebert's original HomeDDNS.
 
 Supported DNS providers: `netcup_ccp` (netcup CCP API) and `aws_route53` (AWS Route53).
 
+## Installation
+
+### Container image
+
+```sh
+docker run -d --name homeddns -p 8053:8053 \
+  -e AUTH_USERNAME=dyndns -e AUTH_PASSWORD=change-me \
+  -e DOMAIN=example.com -e ALLOWED_HOSTNAMES=home.example.com \
+  -e DNS_PROVIDER=aws_route53 -e AWS_ACCESS_KEY_ID=… -e AWS_SECRET_ACCESS_KEY=… \
+  ghcr.io/treestack/homeddns:latest
+```
+
+The image `ghcr.io/treestack/homeddns` is available for linux/amd64,
+linux/arm64 and linux/arm/v7, tagged with the version (`0.1.0`), the minor
+version (`0.1`) and `latest`; pre-releases only get their full version. It
+contains only the static binary, runs as a non-root user (UID 65532) and starts
+the server on port 8053. Arguments are passed to the binary, for example
+`docker run --rm ghcr.io/treestack/homeddns version`. For TLS, mount your
+certificates at `/ssl/`.
+
+### Binaries
+
+Every [release](https://github.com/treestack/homeddns/releases) has static
+Linux binaries for amd64, arm64 and armv7 (`homeddns_<version>_linux_<arch>.tar.gz`),
+an SPDX SBOM per archive and a `checksums.txt`.
+
+### Verifying a release
+
+```sh
+sha256sum --check --ignore-missing checksums.txt
+
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/treestack/homeddns/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+cosign verify ghcr.io/treestack/homeddns:0.1.0 \
+  --certificate-identity-regexp '^https://github\.com/treestack/homeddns/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The checksum file and the image are signed keylessly with
+[cosign](https://github.com/sigstore/cosign) by the release workflow.
+
 ## Usage
 
 ```sh
@@ -155,6 +199,13 @@ pinned Go version:
 ```sh
 mise install        # install the toolchain
 mise run test       # run all tests
+mise run test:race  # tests with the race detector
+mise run fmt:check  # fail on unformatted files
+mise run vuln       # govulncheck
+mise run lint:actions    # lint the GitHub Actions workflows
+mise run release:check   # check the GoReleaser configuration
+mise run release:snapshot
+                    # build archives and local images in dist/ without publishing
 ROUTE53_TEST_HOSTNAME=ddns-test.example.com mise run test:route53
                     # live check against your Route53 zone (unused hostname; cleans up)
 mise run build      # build ./homeddns (static, version "dev")
@@ -162,6 +213,19 @@ mise run run        # run the server with settings from the environment
 ```
 
 Set `VERSION` to stamp a version into the binary (`VERSION=1.0.0 mise run build`).
+
+CI runs these checks for every push to `main` and every pull request.
+
+### Releasing
+
+1. Make sure CI passes on `main`.
+2. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`. A suffix such as
+   `v0.2.0-rc.1` makes a pre-release.
+3. The release workflow runs the checks again, then GoReleaser publishes the
+   GitHub release with the changelog, the archives, SBOMs, checksums and
+   signatures, and pushes and signs the image.
+4. After the very first release, make the `homeddns` package public once in
+   the organisation's package settings on GitHub.
 
 ### Adding a provider
 
