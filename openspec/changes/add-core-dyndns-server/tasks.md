@@ -3,19 +3,19 @@
 ## 1. Project setup
 
 - [x] 1.1 Add `LICENSE` (MIT, "Copyright (c) 2026 The HomeDDNS contributors") and verify the file contains the full MIT text
-- [ ] 1.2 Create `go.mod` (module `github.com/treestack/homeddns`) and `mise.toml` pinning Go, with `CGO_ENABLED=0` and tasks `fmt`, `tidy`, `test`, `build` (static, `-trimpath -ldflags "-s -w -X main.version=…"`), `run`; verify `mise run build` produces a binary from a stub `main.go`
-- [ ] 1.3 Add `.gitignore` (binaries, `dist/`, `.env.local`) and a short `README.md` covering build, test and run with mise; verify `git status` shows no build artifacts after `mise run build`
+- [x] 1.2 Create `go.mod` (module `github.com/treestack/homeddns`) and `mise.toml` pinning Go, with `CGO_ENABLED=0` and tasks `fmt`, `tidy`, `test`, `build` (static, `-trimpath -ldflags "-s -w -X main.version=…"`), `run`; verify `mise run build` produces a binary from a stub `main.go`
+- [x] 1.3 Add `.gitignore` (binaries, `dist/`, `.env.local`) and a short `README.md` covering build, test and run with mise; verify `git status` shows no build artifacts after `mise run build`
 
 ## 2. Logging
 
-- [ ] 2.1 Implement `internal/logging`: slog text handler on stdout, `LevelVar`, level parsing (`debug|info|warn|warning|error`, `true`/`1` = debug, else info); verify with table tests for parsing and a buffer test that filtered levels are not written
-- [ ] 2.2 Add the redaction helper for sensitive option names (`password`, `secret`, `key`, `token`, `hash`, `customer_number`); verify with table tests
+- [x] 2.1 Implement `internal/logging`: slog text handler on stdout, `LevelVar`, level parsing (`debug|info|warn|warning|error`, `true`/`1` = debug, else info); verify with table tests for parsing and a buffer test that filtered levels are not written
+- [x] 2.2 Add the redaction helper for sensitive option names (`password`, `secret`, `key`, `token`, `hash`, `customer_number`); verify with table tests
 
 ## 3. Provider plugin system
 
-- [ ] 3.1 Implement `internal/provider`: `Record`, `ErrNotFound`, `Provider` interface, `Settings` lookup type and `Factory`; verify the package compiles and is documented
-- [ ] 3.2 Implement the registry: `Register` (panics on duplicates), lookup with case-insensitive names and the `route53` alias, sorted `List`, default selection (`netcup_ccp`, else the single provider, else error); verify with tests for duplicates, aliases, unknown names (error lists providers) and each default rule
-- [ ] 3.3 Add an in-memory fake provider for tests (records map, call log, injectable errors) in a test-only package; verify it satisfies the contract with a shared contract test (get missing → `ErrNotFound`, upsert changed/unchanged, conditional delete)
+- [x] 3.1 Implement `internal/provider`: `Record`, `ErrNotFound`, `Provider` interface, `Settings` lookup type and `Factory`; verify the package compiles and is documented
+- [x] 3.2 Implement the registry: `Register` (panics on duplicates), lookup with case-insensitive names and the `route53` alias, sorted `List`, default selection (`netcup_ccp`, else the single provider, else error); verify with tests for duplicates, aliases, unknown names (error lists providers) and each default rule
+- [x] 3.3 Add an in-memory fake provider for tests (records map, call log, injectable errors) in a test-only package; verify it satisfies the contract with a shared contract test (get missing → `ErrNotFound`, upsert changed/unchanged, conditional delete)
 
 ## 4. Configuration
 
