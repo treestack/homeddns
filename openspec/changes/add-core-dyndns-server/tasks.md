@@ -31,9 +31,9 @@
 
 ## 6. Client address
 
-- [ ] 6.1 Implement `internal/clientip` parsing (whitespace, brackets, IPv4-mapped → IPv4, zone IDs rejected) and the trusted-proxy list parser; verify with table tests
-- [ ] 6.2 Implement the public-address check with all excluded ranges; verify with a table test covering one address per range plus public IPv4 and IPv6 addresses
-- [ ] 6.3 Implement the resolver (peer unless trusted; `X-Forwarded-For` right-to-left over all headers, ports allowed, all-trusted → leftmost, invalid entry → error); verify with tests for spoofing, ingress chains, multiple headers and invalid entries
+- [x] 6.1 Implement `internal/clientip` parsing (whitespace, brackets, IPv4-mapped → IPv4, zone IDs rejected) and the trusted-proxy list parser; verify with table tests
+- [x] 6.2 Implement the public-address check with all excluded ranges; verify with a table test covering one address per range plus public IPv4 and IPv6 addresses
+- [x] 6.3 Implement the resolver (peer unless trusted; `X-Forwarded-For` right-to-left over all headers, ports allowed, all-trusted → leftmost, invalid entry → error); verify with tests for spoofing, ingress chains, multiple headers and invalid entries
 
 ## 7. Authentication
 
