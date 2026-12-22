@@ -11,5 +11,5 @@
 
 ## 3. Smoke test and docs
 
-- [ ] 3.1 Deploy the netcup overlay to a local kind cluster in a namespace enforcing the `restricted` Pod Security Standard, with dummy credentials; verify the pod is admitted and becomes ready, and `/nic/update` answers through the Service; delete the cluster
+- [x] 3.1 Deploy the netcup overlay to a local kind cluster in a namespace enforcing the `restricted` Pod Security Standard, with dummy credentials; verify the pod is admitted and becomes ready, and `/nic/update` answers through the Service; delete the cluster
 - [ ] 3.2 README: deploying with kustomize (local overlay and remote base), IRSA, Ingress with `TRUSTED_PROXIES`, and the image bump in the release steps; verify names and paths match the manifests
