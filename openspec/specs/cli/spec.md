@@ -1,0 +1,64 @@
+# cli Specification
+
+## Purpose
+
+Defines the commands and flags of the `homeddns` binary: running the server, a one-shot self-update, version output and listing providers.
+
+## Requirements
+
+### Requirement: Server is the default command
+`homeddns server` SHALL run the HTTP server, and running `homeddns` without a command SHALL do the same.
+
+#### Scenario: No arguments
+- **WHEN** the binary is started without arguments
+- **THEN** the HTTP server starts
+
+### Requirement: Port flag
+`homeddns server --port <n>` SHALL override the `PORT` setting.
+
+#### Scenario: Flag wins
+- **WHEN** `PORT` is `8053` and the server is started with `--port 9000`
+- **THEN** the server listens on port 9000
+
+### Requirement: One-shot update command
+`homeddns update <hostname> [--type A|AAAA]` SHALL determine this machine's public address of the requested family (default A), set the record through the configured provider with the configured TTL, report whether it changed, and exit. `DOMAIN` SHALL be required and used as the zone.
+
+#### Scenario: Update A record
+- **WHEN** `DOMAIN` is `example.com` and `homeddns update home.example.com` runs on a host with public IPv4 `198.51.0.10`
+- **THEN** the A record of `home.example.com` is set to `198.51.0.10` and the process exits with status 0
+
+#### Scenario: Missing domain
+- **WHEN** `DOMAIN` is not set
+- **THEN** the command fails with an error naming `DOMAIN`
+
+#### Scenario: Unsupported type
+- **WHEN** the command is run with `--type CNAME`
+- **THEN** it fails with a usage error
+
+### Requirement: Public address lookup
+The update command SHALL obtain its public address from an external lookup service for the requested family, SHALL reject a reply that is not a single address of that family, and SHALL give up after 30 seconds for the whole command.
+
+#### Scenario: Wrong family returned
+- **WHEN** the lookup for `--type AAAA` returns an IPv4 address
+- **THEN** the command fails without changing any record
+
+### Requirement: Version command
+`homeddns version` SHALL print the version set at build time, or `dev` for builds without one, and exit without reading any settings.
+
+#### Scenario: Version without configuration
+- **WHEN** `homeddns version` runs without `AUTH_USERNAME` set
+- **THEN** the version is printed and the process exits with status 0
+
+### Requirement: List providers
+`homeddns --list-providers` SHALL print the names of the providers included in the build, in alphabetical order, and exit without reading any settings.
+
+#### Scenario: Default build
+- **WHEN** `homeddns --list-providers` runs on a build with all providers
+- **THEN** the output lists `netcup_ccp` and every other included provider
+
+### Requirement: Exit status
+Any configuration, provider or command error SHALL be printed to standard error and end the process with a non-zero status.
+
+#### Scenario: Unknown provider
+- **WHEN** `DNS_PROVIDER` is `unknown`
+- **THEN** an error is printed and the exit status is non-zero
