@@ -6,6 +6,102 @@ already own, through that domain's DNS provider.
 
 Inspired by markussiebert's original HomeDDNS.
 
+Supported DNS providers: `netcup_ccp` (netcup CCP API).
+
+## Usage
+
+```sh
+homeddns                                  # same as "homeddns server"
+homeddns server [--port N]                # run the DynDNS server
+homeddns update <hostname> [--type A|AAAA] # set a record to this machine's public address
+homeddns version                          # print the version
+homeddns --list-providers                 # list the providers in this build
+```
+
+`update` looks up the machine's public IPv4 or IPv6 address at ipify.org,
+uses `DOMAIN` as the zone and exits. Errors exit with status 1, command line
+mistakes with status 2.
+
+### Update requests
+
+```sh
+# dyndns2 style
+curl -u dyndns:password "https://dyndns.example.com/nic/update?hostname=home.example.com&myip=198.51.0.10"
+# dual stack
+curl -u dyndns:password "https://dyndns.example.com/nic/update?hostname=home.example.com&myip=198.51.0.10&myipv6=2a01:4f8::10"
+# path style (UniFi custom provider); without myip the client's address is used
+curl -u dyndns:password "https://dyndns.example.com/home.example.com"
+```
+
+- `myip` takes an IPv4 or IPv6 address, `myipv6` an IPv6 address. Without
+  either, the address the client connects from is used (IPv4 sets A, IPv6
+  sets AAAA).
+- Private, CGNAT, link-local, loopback, multicast and documentation
+  addresses are rejected unless `ALLOW_PRIVATE_IPS=true`.
+- Wildcards work: `hostname=*.example.com` (or `/%2A.example.com`).
+- `GET /health` answers `OK` without authentication.
+
+### Responses
+
+| Response | HTTP | Meaning |
+|---|---|---|
+| `good <addresses>` | 200 | at least one record changed |
+| `nochg <addresses>` | 200 | records already had these addresses |
+| `notfqdn` | 200 | hostname missing or invalid |
+| `nohost` | 403 | hostname not in `ALLOWED_HOSTNAMES` |
+| `911` | 200 | invalid or non-public address, or DNS provider error (then with addresses) |
+| — | 401 | missing or wrong credentials |
+| — | 429 | 10 failed logins from this client within 15 minutes; `Retry-After: 900` |
+| — | 405 | method other than GET |
+
+The path style endpoint answers only the status word, without addresses.
+If a dual-stack update changes one record and fails on the other, the
+answer is `911` so the client retries; the log names both records.
+
+## Settings
+
+Settings come from environment variables. When `ADDON_OPTIONS_PATH` points
+to a Home Assistant `options.json`, its non-empty values take precedence
+(`auth_password` there is `AUTH_PASSWORD` here).
+
+| Setting | Default | Description |
+|---|---|---|
+| `AUTH_USERNAME` | required | Basic Auth username |
+| `AUTH_PASSWORD` | required | Basic Auth password (plain text) |
+| `DNS_PROVIDER` | `netcup_ccp` | provider name; `route53` is an alias for `aws_route53` |
+| `DOMAIN` | — | zone for hostnames within it; otherwise the zone comes from the Public Suffix List. Required for `update` |
+| `ALLOWED_HOSTNAMES` | all | comma-separated hostnames; `*.suffix` allows every name below `suffix` |
+| `DNS_TTL` | `60` | record TTL in seconds (positive) |
+| `TRUSTED_PROXIES` | — | comma-separated CIDRs/addresses whose `X-Forwarded-For` is trusted |
+| `ALLOW_PRIVATE_IPS` | `false` | accept non-public addresses |
+| `CLEANUP_STALE_RECORD` | `false` | after an update of one address family, delete the other family's record |
+| `SSL` | `false` | serve HTTPS |
+| `CERTFILE` | `/ssl/fullchain.pem` | certificate; relative paths are below `/ssl/` |
+| `KEYFILE` | `/ssl/privkey.pem` | private key; relative paths are below `/ssl/` |
+| `PORT` | `8053` | listen port; `--port` takes precedence |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `ADDON_OPTIONS_PATH` | — | Home Assistant options file |
+
+Booleans accept `true` or `1`.
+
+### netcup
+
+| Setting | Description |
+|---|---|
+| `NETCUP_CUSTOMER_NUMBER` | customer number |
+| `NETCUP_API_KEY` | API key (CCP → Stammdaten → API) |
+| `NETCUP_API_PASSWORD` | API password |
+
+Missing values are read from `~/.homeddns/netcup_credentials`:
+
+```ini
+customer_number = 12345
+api_key = ...
+api_password = ...
+```
+
+netcup sets TTLs per zone, so `DNS_TTL` has no effect with this provider.
+
 ## Development
 
 All tasks run through [mise](https://mise.jdx.dev/), which also installs the
@@ -14,11 +110,22 @@ pinned Go version:
 ```sh
 mise install        # install the toolchain
 mise run test       # run all tests
+mise run test:tags  # test the single-provider build variants
 mise run build      # build ./homeddns (static, version "dev")
 mise run run        # run the server with settings from the environment
 ```
 
-Set `VERSION` to stamp a version into the binary: `VERSION=1.0.0 mise run build`.
+Set `VERSION` to stamp a version into the binary (`VERSION=1.0.0 mise run build`)
+and `TAGS` to build with a single provider (`TAGS=single_provider,netcup_ccp mise run build`).
+
+### Adding a provider
+
+1. Create `internal/provider/<name>/` implementing `provider.Provider` and
+   calling `provider.Register("<name>", factory)` from `init`. Read settings
+   only through the `provider.Settings` passed to the factory.
+2. Run `providertest.RunContract` against it in its tests.
+3. Add `internal/providers/<name>.go` with
+   `//go:build !single_provider || <name>` and a blank import of the package.
 
 ## License
 

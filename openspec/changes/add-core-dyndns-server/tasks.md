@@ -60,9 +60,9 @@
 
 ## 11. CLI
 
-- [ ] 11.1 Implement `main.go` dispatch with the standard `flag` package: no args → `server`, `server --port`, `update <hostname> --type A|AAAA`, `version`, `--list-providers` (both without loading settings), errors to stderr with non-zero exit; verify with tests for dispatch and the port-flag precedence
-- [ ] 11.2 Implement the `update` command: `DOMAIN` required, public-address lookup per family (IPv4-only / IPv6-only service, single address of the right family, 30 s total), upsert through the provider, changed/unchanged logged; verify with an `httptest` lookup service and the fake provider
-- [ ] 11.3 Extend `README.md` with the commands, settings table and response codes as implemented; verify every documented setting name and default matches `internal/config`
+- [x] 11.1 Implement `main.go` dispatch with the standard `flag` package: no args → `server`, `server --port`, `update <hostname> --type A|AAAA`, `version`, `--list-providers` (both without loading settings), errors to stderr with non-zero exit; verify with tests for dispatch and the port-flag precedence
+- [x] 11.2 Implement the `update` command: `DOMAIN` required, public-address lookup per family (IPv4-only / IPv6-only service, single address of the right family, 30 s total), upsert through the provider, changed/unchanged logged; verify with an `httptest` lookup service and the fake provider
+- [x] 11.3 Extend `README.md` with the commands, settings table and response codes as implemented; verify every documented setting name and default matches `internal/config`
 
 ## 12. Integration checks
 

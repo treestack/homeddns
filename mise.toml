@@ -26,7 +26,7 @@ description = "Build a static homeddns binary for the current platform"
 depends = ["fmt", "tidy"]
 run = '''
 VERSION="${VERSION:-dev}"
-go build -trimpath -tags netgo -ldflags="-s -w -X main.version=${VERSION}" -o homeddns .
+go build -trimpath -tags "netgo${TAGS:+,$TAGS}" -ldflags="-s -w -X main.version=${VERSION}" -o homeddns .
 '''
 
 [tasks.run]

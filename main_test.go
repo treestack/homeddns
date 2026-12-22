@@ -1,0 +1,188 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/treestack/homeddns/internal/logging"
+	"github.com/treestack/homeddns/internal/provider"
+	"github.com/treestack/homeddns/internal/provider/providertest"
+	"github.com/treestack/homeddns/internal/server"
+)
+
+type harness struct {
+	env    env
+	stdout *bytes.Buffer
+	fake   *providertest.Fake
+	served *server.Config
+}
+
+func newHarness(t *testing.T, vars map[string]string) *harness {
+	t.Helper()
+	logging.Init(io.Discard)
+	t.Cleanup(func() { logging.Init(os.Stderr); logging.SetLevel("info") })
+
+	h := &harness{stdout: &bytes.Buffer{}, fake: providertest.NewFake()}
+	registry := provider.NewRegistry()
+	registry.Register("fake", func(context.Context, provider.Settings) (provider.Provider, error) { return h.fake, nil })
+	registry.Register("other", func(context.Context, provider.Settings) (provider.Provider, error) { return h.fake, nil })
+
+	all := map[string]string{"AUTH_USERNAME": "u", "AUTH_PASSWORD": "p", "DNS_PROVIDER": "fake"}
+	for k, v := range vars {
+		all[k] = v
+	}
+	h.env = env{ctx: context.Background(), stdout: h.stdout, getenv: func(n string) string { return all[n] }, registry: registry}
+
+	previous := serve
+	serve = func(_ context.Context, cfg server.Config) error {
+		h.served = &cfg
+		return nil
+	}
+	t.Cleanup(func() { serve = previous })
+	return h
+}
+
+func TestNoArgumentsRunsServer(t *testing.T) {
+	h := newHarness(t, nil)
+	if err := run(h.env, nil); err != nil {
+		t.Fatal(err)
+	}
+	if h.served == nil || h.served.Port != 8053 || h.served.Service.Provider != h.fake {
+		t.Fatalf("server not started with defaults: %+v", h.served)
+	}
+}
+
+func TestPortFlagOverridesSetting(t *testing.T) {
+	h := newHarness(t, map[string]string{"PORT": "8053"})
+	if err := run(h.env, []string{"server", "--port", "9000"}); err != nil {
+		t.Fatal(err)
+	}
+	if h.served.Port != 9000 {
+		t.Fatalf("port = %d, want 9000", h.served.Port)
+	}
+
+	h = newHarness(t, map[string]string{"PORT": "8443"})
+	run(h.env, []string{"server"})
+	if h.served.Port != 8443 {
+		t.Fatalf("port = %d, want 8443 from PORT", h.served.Port)
+	}
+}
+
+func TestServerPassesSettings(t *testing.T) {
+	h := newHarness(t, map[string]string{
+		"DOMAIN": "example.com", "DNS_TTL": "120", "ALLOWED_HOSTNAMES": "home.example.com",
+		"ALLOW_PRIVATE_IPS": "true", "CLEANUP_STALE_RECORD": "true", "TRUSTED_PROXIES": "10.0.0.0/8",
+	})
+	if err := run(h.env, []string{"server"}); err != nil {
+		t.Fatal(err)
+	}
+	s := h.served.Service
+	if s.Domain != "example.com" || s.TTL != 120 || len(s.Allowlist) != 1 || !s.AllowPrivateIPs || !s.CleanupStaleRecord ||
+		len(h.served.TrustedProxies) != 1 || h.served.Username != "u" || h.served.Password != "p" {
+		t.Fatalf("settings not passed: %+v %+v", h.served, s)
+	}
+}
+
+func TestVersionWithoutSettings(t *testing.T) {
+	h := newHarness(t, nil)
+	h.env.getenv = func(string) string { return "" }
+	if err := run(h.env, []string{"version"}); err != nil {
+		t.Fatal(err)
+	}
+	if h.stdout.String() != "dev\n" {
+		t.Fatalf("output = %q", h.stdout.String())
+	}
+}
+
+func TestListProvidersWithoutSettings(t *testing.T) {
+	h := newHarness(t, nil)
+	h.env.getenv = func(string) string { return "" }
+	if err := run(h.env, []string{"--list-providers"}); err != nil {
+		t.Fatal(err)
+	}
+	if h.stdout.String() != "fake\nother\n" {
+		t.Fatalf("output = %q", h.stdout.String())
+	}
+}
+
+func TestErrorsAndExitCodes(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		vars map[string]string
+		code int
+		msg  string
+	}{
+		{"unknown command", []string{"frobnicate"}, nil, 2, "unknown command"},
+		{"unknown flag", []string{"--nope"}, nil, 2, "nope"},
+		{"server extra argument", []string{"server", "extra"}, nil, 2, "no arguments"},
+		{"update without hostname", []string{"update"}, nil, 2, "hostname"},
+		{"update unsupported type", []string{"update", "home.example.com", "--type", "CNAME"}, nil, 2, "CNAME"},
+		{"unknown provider", []string{"server"}, map[string]string{"DNS_PROVIDER": "unknown"}, 1, "unknown"},
+		{"missing password", []string{"server"}, map[string]string{"AUTH_PASSWORD": ""}, 1, "AUTH_PASSWORD"},
+		{"update missing domain", []string{"update", "home.example.com"}, nil, 1, "DOMAIN"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t, test.vars)
+			var stderr bytes.Buffer
+			code := exitCode(run(h.env, test.args), &stderr)
+			if code != test.code || !strings.Contains(stderr.String(), test.msg) {
+				t.Fatalf("exit %d, stderr %q; want %d containing %q", code, stderr.String(), test.code, test.msg)
+			}
+		})
+	}
+}
+
+func lookupService(t *testing.T, answers map[string]string) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, answers[r.URL.Path])
+	}))
+	t.Cleanup(server.Close)
+	previous := publicIPServices
+	publicIPServices = map[string]string{"A": server.URL + "/v4", "AAAA": server.URL + "/v6"}
+	t.Cleanup(func() { publicIPServices = previous })
+}
+
+func TestUpdateCommand(t *testing.T) {
+	lookupService(t, map[string]string{"/v4": "198.51.0.10\n", "/v6": "2a01:4f8::10"})
+	h := newHarness(t, map[string]string{"DOMAIN": "example.com", "DNS_TTL": "300"})
+
+	if err := run(h.env, []string{"update", "home.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := h.fake.Record("home.example.com", "A"); !ok || r.Value != "198.51.0.10" || r.TTL != 300 {
+		t.Fatalf("A record = %+v, %v", r, ok)
+	}
+	if err := run(h.env, []string{"update", "--type", "aaaa", "home.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := h.fake.Record("home.example.com", "AAAA"); !ok || r.Value != "2a01:4f8::10" {
+		t.Fatalf("AAAA record = %+v, %v", r, ok)
+	}
+	if !h.fake.Closed() {
+		t.Fatal("provider not closed")
+	}
+}
+
+func TestUpdateRejectsWrongFamily(t *testing.T) {
+	lookupService(t, map[string]string{"/v6": "198.51.0.10", "/v4": "not an address"})
+	h := newHarness(t, map[string]string{"DOMAIN": "example.com"})
+	if err := run(h.env, []string{"update", "home.example.com", "--type", "AAAA"}); err == nil {
+		t.Fatal("IPv4 answer accepted for AAAA")
+	}
+	if err := run(h.env, []string{"update", "home.example.com"}); err == nil {
+		t.Fatal("garbage answer accepted")
+	}
+	if len(h.fake.Calls()) != 0 {
+		t.Fatalf("provider called: %v", h.fake.Calls())
+	}
+}
