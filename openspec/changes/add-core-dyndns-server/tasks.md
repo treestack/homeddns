@@ -42,9 +42,9 @@
 
 ## 8. Update core
 
-- [ ] 8.1 Implement `internal/update` input/result types and address selection (explicit `myip`/`myipv6`, one per family, `myipv6` must be IPv6, automatic client address, public check with `ALLOW_PRIVATE_IPS`); verify with table tests for every client-address selection scenario
-- [ ] 8.2 Implement the update flow in the spec order (hostname → allowlist → zone → addresses → provider upserts with shared 30 s context → `good`/`nochg`/`911`, partial dual-stack logging); verify with fake-provider tests for good, nochg, dual stack, provider error, partial failure and timeout
-- [ ] 8.3 Implement stale-record cleanup (opt-in, single-family success only, read-then-conditional-delete, errors only logged); verify with fake-provider tests for every stale-record-cleanup scenario
+- [x] 8.1 Implement `internal/update` input/result types and address selection (explicit `myip`/`myipv6`, one per family, `myipv6` must be IPv6, automatic client address, public check with `ALLOW_PRIVATE_IPS`); verify with table tests for every client-address selection scenario
+- [x] 8.2 Implement the update flow in the spec order (hostname → allowlist → zone → addresses → provider upserts with shared 30 s context → `good`/`nochg`/`911`, partial dual-stack logging); verify with fake-provider tests for good, nochg, dual stack, provider error, partial failure and timeout
+- [x] 8.3 Implement stale-record cleanup (opt-in, single-family success only, read-then-conditional-delete, errors only logged); verify with fake-provider tests for every stale-record-cleanup scenario
 
 ## 9. HTTP server
 
