@@ -115,6 +115,12 @@ func TestListProvidersWithoutSettings(t *testing.T) {
 	}
 }
 
+func TestBuildIncludesAllProviders(t *testing.T) {
+	if got := strings.Join(provider.Default.List(), ","); got != "aws_route53,netcup_ccp" {
+		t.Fatalf("providers = %s", got)
+	}
+}
+
 func TestErrorsAndExitCodes(t *testing.T) {
 	tests := []struct {
 		name string

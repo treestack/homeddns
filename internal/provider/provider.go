@@ -2,9 +2,7 @@
 // providers, and the registry through which providers plug in.
 //
 // A provider lives in its own package and registers a Factory from its
-// init function. Which providers are part of a binary is decided at build
-// time by the provider_<name>.go files of package main, which import
-// their packages under build tags.
+// init function; package main imports every provider package.
 package provider
 
 import (

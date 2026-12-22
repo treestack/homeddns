@@ -16,6 +16,8 @@ import (
 	"github.com/treestack/homeddns/internal/config"
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
+	_ "github.com/treestack/homeddns/internal/provider/netcup"  // registers netcup_ccp
+	_ "github.com/treestack/homeddns/internal/provider/route53" // registers aws_route53
 	"github.com/treestack/homeddns/internal/server"
 	"github.com/treestack/homeddns/internal/update"
 )
