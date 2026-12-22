@@ -2,8 +2,8 @@
 
 ## 1. Provider skeleton
 
-- [ ] 1.1 Add the AWS SDK v2 modules (`config`, `credentials`, `service/route53`) and create `internal/provider/route53` with the narrow API interface, the client type, `Name()`, a no-op `Close` and a factory registered as `aws_route53` that reads `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION` and `ROUTE53_ZONE_ID` from the settings lookup; verify with tests that static keys from the settings are used, the region is applied, `/hostedzone/` is stripped, and no key appears in logs or errors
-- [ ] 1.2 Add `provider_route53.go` (package `main`) (`//go:build !single_provider || aws_route53`), the `aws_route53` tag files for the providers test, and the `single_provider,aws_route53` variant in `mise run test:tags`; verify all three tag variants list the expected providers and that `go list -deps -tags single_provider,netcup_ccp .` contains no `aws-sdk-go-v2` package
+- [x] 1.1 Add the AWS SDK v2 modules (`config`, `credentials`, `service/route53`) and create `internal/provider/route53` with the narrow API interface, the client type, `Name()`, a no-op `Close` and a factory registered as `aws_route53` that reads `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION` and `ROUTE53_ZONE_ID` from the settings lookup; verify with tests that static keys from the settings are used, the region is applied, `/hostedzone/` is stripped, and no key appears in logs or errors
+- [x] 1.2 Add `provider_route53.go` (package `main`) (`//go:build !single_provider || aws_route53`), the `aws_route53` tag files for the providers test, and the `single_provider,aws_route53` variant in `mise run test:tags`; verify all three tag variants list the expected providers and that `go list -deps -tags single_provider,netcup_ccp .` contains no `aws-sdk-go-v2` package
 
 ## 2. Zones
 

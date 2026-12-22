@@ -14,4 +14,7 @@ func TestProvidersInBuild(t *testing.T) {
 	if slices.Contains(got, "netcup_ccp") != netcupIncluded {
 		t.Fatalf("providers = %v, netcup expected: %v", got, netcupIncluded)
 	}
+	if slices.Contains(got, "aws_route53") != route53Included {
+		t.Fatalf("providers = %v, route53 expected: %v", got, route53Included)
+	}
 }

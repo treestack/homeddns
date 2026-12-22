@@ -36,7 +36,7 @@ run = "go run . server"
 [tasks."test:tags"]
 description = "Test the single-provider build variants"
 run = '''
-for tags in single_provider,netcup_ccp single_provider; do
+for tags in single_provider,netcup_ccp single_provider,aws_route53 single_provider; do
   echo "go test -tags ${tags}"
   go vet -tags "${tags}" ./...
   go test -tags "${tags}" ./...

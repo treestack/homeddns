@@ -1,0 +1,112 @@
+package route53
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/treestack/homeddns/internal/logging"
+	"github.com/treestack/homeddns/internal/provider"
+)
+
+// isolateAWS keeps the SDK away from the developer's real AWS setup.
+func isolateAWS(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range []string{"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_REGION",
+		"AWS_DEFAULT_REGION", "AWS_PROFILE", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_ROLE_ARN"} {
+		t.Setenv(name, "")
+	}
+	t.Setenv("AWS_CONFIG_FILE", filepath.Join(dir, "config"))
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", filepath.Join(dir, "credentials"))
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+}
+
+func settings(values map[string]string) provider.Settings {
+	return func(name string) string { return values[name] }
+}
+
+func TestStaticKeysAndRegionFromSettings(t *testing.T) {
+	isolateAWS(t)
+	cfg, err := loadConfig(context.Background(), settings(map[string]string{
+		"AWS_ACCESS_KEY_ID":     "AKIDEXAMPLE",
+		"AWS_SECRET_ACCESS_KEY": "secret-example",
+		"AWS_SESSION_TOKEN":     "token-example",
+		"AWS_REGION":            "eu-central-1",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	creds, err := cfg.Credentials.Retrieve(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if creds.AccessKeyID != "AKIDEXAMPLE" || creds.SecretAccessKey != "secret-example" || creds.SessionToken != "token-example" {
+		t.Fatalf("credentials not taken from settings: %+v", creds.AccessKeyID)
+	}
+	if cfg.Region != "eu-central-1" {
+		t.Fatalf("region = %q", cfg.Region)
+	}
+}
+
+func TestSettingsWinOverEnvironment(t *testing.T) {
+	isolateAWS(t)
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIDENV")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "env-secret")
+	cfg, _ := loadConfig(context.Background(), settings(map[string]string{
+		"AWS_ACCESS_KEY_ID": "AKIDSETTING", "AWS_SECRET_ACCESS_KEY": "setting-secret",
+	}))
+	creds, _ := cfg.Credentials.Retrieve(context.Background())
+	if creds.AccessKeyID != "AKIDSETTING" {
+		t.Fatalf("access key = %q, want the one from the settings", creds.AccessKeyID)
+	}
+}
+
+func TestDefaultChainAndRegion(t *testing.T) {
+	isolateAWS(t)
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIDENV")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "env-secret")
+	cfg, err := loadConfig(context.Background(), settings(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	creds, err := cfg.Credentials.Retrieve(context.Background())
+	if err != nil || creds.AccessKeyID != "AKIDENV" {
+		t.Fatalf("default chain not used: %q, %v", creds.AccessKeyID, err)
+	}
+	if cfg.Region != defaultRegion {
+		t.Fatalf("region = %q, want %q", cfg.Region, defaultRegion)
+	}
+}
+
+func TestFactoryRegisteredWithZoneID(t *testing.T) {
+	isolateAWS(t)
+	var logs bytes.Buffer
+	logging.Init(&logs)
+	logging.SetLevel("debug")
+	t.Cleanup(func() { logging.Init(os.Stderr); logging.SetLevel("info") })
+
+	p, err := provider.Default.New(context.Background(), Name, settings(map[string]string{
+		"AWS_ACCESS_KEY_ID":     "AKIDEXAMPLE",
+		"AWS_SECRET_ACCESS_KEY": "secret-example",
+		"ROUTE53_ZONE_ID":       "/hostedzone/Z0123456789ABC",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name() != Name || p.(*Client).fixedZone != "Z0123456789ABC" {
+		t.Fatalf("provider = %s, zone %q", p.Name(), p.(*Client).fixedZone)
+	}
+	if err := p.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(logs.String(), "secret-example") || strings.Contains(logs.String(), "AKIDEXAMPLE") {
+		t.Fatalf("credentials logged:\n%s", logs.String())
+	}
+	if name, err := provider.Default.Resolve("route53"); err != nil || name != Name {
+		t.Fatalf("alias route53 = %q, %v", name, err)
+	}
+}
