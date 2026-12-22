@@ -21,8 +21,10 @@ import (
 
 // Server timeouts.
 const (
-	ReadTimeout     = 15 * time.Second
-	WriteTimeout    = 15 * time.Second
+	ReadTimeout = 15 * time.Second
+	// WriteTimeout covers handling the request too, so it must exceed
+	// update.DefaultTimeout for a slow provider to still produce a 911.
+	WriteTimeout    = update.DefaultTimeout + 5*time.Second
 	IdleTimeout     = 60 * time.Second
 	ShutdownTimeout = 30 * time.Second
 )

@@ -178,6 +178,9 @@ func TestRateLimit(t *testing.T) {
 	if got := api.count("infoDnsRecords"); got != 1 {
 		t.Fatalf("rate-limited call retried: %d attempts", got)
 	}
+	if got := api.count("login"); got != 1 {
+		t.Fatalf("new login after rate limit: %d logins", got)
+	}
 }
 
 func TestHTTPError(t *testing.T) {

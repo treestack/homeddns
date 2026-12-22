@@ -66,8 +66,8 @@ to a Home Assistant `options.json`, its non-empty values take precedence
 
 | Setting | Default | Description |
 |---|---|---|
-| `AUTH_USERNAME` | required | Basic Auth username |
-| `AUTH_PASSWORD` | required | Basic Auth password (plain text) |
+| `AUTH_USERNAME` | required for `server` | Basic Auth username |
+| `AUTH_PASSWORD` | required for `server` | Basic Auth password (plain text) |
 | `DNS_PROVIDER` | `netcup_ccp` | provider name; `route53` is an alias for `aws_route53` |
 | `DOMAIN` | — | zone for hostnames within it; otherwise the zone comes from the Public Suffix List. Required for `update` |
 | `ALLOWED_HOSTNAMES` | all | comma-separated hostnames; `*.suffix` allows every name below `suffix` |

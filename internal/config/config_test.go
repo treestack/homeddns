@@ -63,7 +63,11 @@ func TestDefaults(t *testing.T) {
 func TestRequiredCredentials(t *testing.T) {
 	captureLogs(t)
 	for _, missing := range []string{"AUTH_USERNAME", "AUTH_PASSWORD"} {
-		_, err := Load(testRegistry(), env(map[string]string{missing: ""}))
+		config, err := Load(testRegistry(), env(map[string]string{missing: ""}))
+		if err != nil {
+			t.Fatalf("Load must not require %s: %v", missing, err)
+		}
+		err = config.RequireCredentials()
 		if err == nil || !strings.Contains(err.Error(), missing) {
 			t.Errorf("missing %s: err = %v", missing, err)
 		}

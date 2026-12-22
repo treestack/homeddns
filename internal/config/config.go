@@ -60,12 +60,8 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	config := &Config{Settings: settings}
 	var err error
 
-	if config.Username = settings("AUTH_USERNAME"); config.Username == "" {
-		return nil, fmt.Errorf("AUTH_USERNAME is required")
-	}
-	if config.Password = settings("AUTH_PASSWORD"); config.Password == "" {
-		return nil, fmt.Errorf("AUTH_PASSWORD is required")
-	}
+	config.Username = settings("AUTH_USERNAME")
+	config.Password = settings("AUTH_PASSWORD")
 	if config.Port, err = intSetting(settings, "PORT", DefaultPort, 1, 65535); err != nil {
 		return nil, err
 	}
@@ -97,6 +93,18 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 
 	config.logSummary()
 	return config, nil
+}
+
+// RequireCredentials reports a missing AUTH_USERNAME or AUTH_PASSWORD.
+// Only the server needs them.
+func (c *Config) RequireCredentials() error {
+	if c.Username == "" {
+		return fmt.Errorf("AUTH_USERNAME is required")
+	}
+	if c.Password == "" {
+		return fmt.Errorf("AUTH_PASSWORD is required")
+	}
+	return nil
 }
 
 // intSetting parses an integer setting. max 0 means no upper bound.

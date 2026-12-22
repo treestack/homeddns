@@ -21,11 +21,15 @@ When `SSL` is enabled, the server SHALL serve HTTPS only, using the configured c
 - **THEN** a client can update over HTTPS on the configured port
 
 ### Requirement: Connection timeouts
-The server SHALL limit reading a request to 15 seconds, writing a response to 15 seconds and idle keep-alive connections to 60 seconds.
+The server SHALL limit reading a request to 15 seconds, handling and writing a response to 35 seconds, and idle keep-alive connections to 60 seconds. The write limit SHALL exceed the 30-second provider time limit, so a slow provider still produces a `911` answer.
 
 #### Scenario: Slow client
 - **WHEN** a client sends its request headers slower than 15 seconds
 - **THEN** the connection is closed
+
+#### Scenario: Slow provider
+- **WHEN** the provider takes 20 seconds to answer an update
+- **THEN** the client still receives the update response
 
 ### Requirement: Graceful shutdown
 On SIGINT or SIGTERM the server SHALL stop accepting connections, let running requests finish for up to 30 seconds, release the provider and exit with status 0.

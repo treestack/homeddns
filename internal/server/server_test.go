@@ -301,3 +301,9 @@ func writeSelfSigned(t *testing.T) (certFile, keyFile string) {
 	os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), 0o600)
 	return certFile, keyFile
 }
+
+func TestWriteTimeoutExceedsProviderTimeout(t *testing.T) {
+	if WriteTimeout <= update.DefaultTimeout {
+		t.Fatalf("WriteTimeout %v must exceed the provider timeout %v", WriteTimeout, update.DefaultTimeout)
+	}
+}

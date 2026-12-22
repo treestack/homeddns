@@ -57,6 +57,13 @@ If the API rejects a call that uses a session, the provider SHALL discard the se
 - **WHEN** the API rejects the call again after the new login
 - **THEN** the provider returns an error and sends no third attempt
 
+### Requirement: No retry on rate limit
+A call rejected with the API's rate-limit status SHALL NOT be retried; the provider SHALL return the error immediately.
+
+#### Scenario: Rate limited call
+- **WHEN** the API answers `infoDnsRecords` with its rate-limit status
+- **THEN** the provider sends no new login and no second `infoDnsRecords` and returns an error
+
 ### Requirement: Relative record names
 The provider SHALL address records by their name relative to the zone: `@` for the zone apex, otherwise the labels before the zone (for example `home`, `*`, `a.b`). Name and type SHALL be matched case-insensitively.
 

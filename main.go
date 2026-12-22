@@ -123,6 +123,9 @@ func runServer(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := cfg.RequireCredentials(); err != nil {
+		return err
+	}
 	if *port != 0 {
 		cfg.Port = *port
 	}

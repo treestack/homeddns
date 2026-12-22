@@ -32,11 +32,15 @@ A missing, unreadable or invalid options file SHALL be logged as a warning and t
 - **THEN** a warning is logged and settings are read from the environment
 
 ### Requirement: Required credentials
-`AUTH_USERNAME` and `AUTH_PASSWORD` SHALL be required. Startup SHALL fail with an error naming the missing setting.
+`AUTH_USERNAME` and `AUTH_PASSWORD` SHALL be required by the server. Server startup SHALL fail with an error naming the missing setting. Commands that do not serve HTTP SHALL NOT require them.
 
 #### Scenario: Missing password
-- **WHEN** `AUTH_PASSWORD` is not set
+- **WHEN** `AUTH_PASSWORD` is not set and the server is started
 - **THEN** startup fails with an error naming `AUTH_PASSWORD`
+
+#### Scenario: Update command without credentials
+- **WHEN** `AUTH_USERNAME` and `AUTH_PASSWORD` are not set and `homeddns update` runs with provider settings and `DOMAIN`
+- **THEN** the update runs
 
 ### Requirement: Setting names and defaults
 The system SHALL support these settings with these defaults: `PORT` 8053, `DNS_TTL` 60, `DOMAIN` none, `ALLOWED_HOSTNAMES` none, `TRUSTED_PROXIES` none, `ALLOW_PRIVATE_IPS` false, `CLEANUP_STALE_RECORD` false, `SSL` false, `CERTFILE` `/ssl/fullchain.pem`, `KEYFILE` `/ssl/privkey.pem`, `LOG_LEVEL` info, `DNS_PROVIDER` per the provider-selection rules.

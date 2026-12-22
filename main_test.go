@@ -176,6 +176,14 @@ func TestUpdateCommand(t *testing.T) {
 	}
 }
 
+func TestUpdateWithoutCredentials(t *testing.T) {
+	lookupService(t, map[string]string{"/v4": "198.51.0.10"})
+	h := newHarness(t, map[string]string{"DOMAIN": "example.com", "AUTH_USERNAME": "", "AUTH_PASSWORD": ""})
+	if err := run(h.env, []string{"update", "home.example.com"}); err != nil {
+		t.Fatalf("update required credentials: %v", err)
+	}
+}
+
 func TestUpdateRejectsWrongFamily(t *testing.T) {
 	lookupService(t, map[string]string{"/v6": "198.51.0.10", "/v4": "not an address"})
 	h := newHarness(t, map[string]string{"DOMAIN": "example.com"})
