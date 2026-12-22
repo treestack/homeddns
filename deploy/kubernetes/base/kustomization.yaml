@@ -12,4 +12,4 @@ resources:
 
 images:
   - name: ghcr.io/treestack/homeddns
-    newTag: 0.2.0-rc.1 # must match the release tag; checked by the release workflow
+    newTag: 0.2.0 # must match the release tag; checked by the release workflow
