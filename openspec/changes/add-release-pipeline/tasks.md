@@ -8,7 +8,7 @@
 
 - [x] 2.1 Write `.goreleaser.yaml` (build, archives, checksum, SBOMs, changelog, release settings); verify with `mise run release:check` and a snapshot that the three archives contain the binary, `LICENSE` and `README.md`, the armv7 binary is an ARM 32-bit static executable, and an SBOM lists the AWS SDK
 - [x] 2.2 Add the `Dockerfile` on the digest-pinned distroless base and the multi-platform image configuration with tags and OCI labels; verify with a local snapshot that images for amd64, arm64 and arm/v7 are built, and that the local-architecture image prints its version, lists both providers, runs as UID 65532 and answers on port 8053
-- [ ] 2.3 Configure cosign signing of the checksum file and the images; verify with `release:check` and a snapshot with signing skipped that the configuration is valid
+- [x] 2.3 Configure cosign signing of the checksum file and the images; verify with `release:check` and a snapshot with signing skipped that the configuration is valid
 
 ## 3. Workflows
 
