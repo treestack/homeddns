@@ -1,0 +1,7 @@
+# Build output
+/homeddns
+/homeddns-*
+/dist/
+
+# Local settings
+.env.local

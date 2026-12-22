@@ -1,0 +1,34 @@
+[tools]
+go = "1.27.5"
+
+[env]
+CGO_ENABLED = "0"
+
+[tasks.fmt]
+description = "Format Go code"
+run = "go fmt ./..."
+
+[tasks.tidy]
+description = "Tidy Go modules"
+run = "go mod tidy"
+
+[tasks.test]
+description = "Run all tests"
+run = "go test ./..."
+
+[tasks."test:race"]
+description = "Run all tests with the race detector (needs cgo)"
+run = "go test -race ./..."
+env = { CGO_ENABLED = "1" }
+
+[tasks.build]
+description = "Build a static homeddns binary for the current platform"
+depends = ["fmt", "tidy"]
+run = '''
+VERSION="${VERSION:-dev}"
+go build -trimpath -tags netgo -ldflags="-s -w -X main.version=${VERSION}" -o homeddns .
+'''
+
+[tasks.run]
+description = "Run the server (reads settings from the environment)"
+run = "go run . server"
