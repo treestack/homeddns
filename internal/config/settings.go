@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -33,7 +34,14 @@ func LoadOptions(path string) map[string]string {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	var raw map[string]any
-	if err := decoder.Decode(&raw); err != nil {
+	err = decoder.Decode(&raw)
+	if err == nil {
+		// Only whitespace may follow the object.
+		if _, next := decoder.Token(); next != io.EOF {
+			err = errors.New("unexpected data after the JSON object")
+		}
+	}
+	if err != nil {
 		slog.Warn("invalid Home Assistant options file", "path", path, "error", err)
 		return nil
 	}

@@ -201,8 +201,10 @@ func TestOptionsFile(t *testing.T) {
 
 func TestOptionsFileProblemsAreWarnings(t *testing.T) {
 	for name, path := range map[string]string{
-		"invalid JSON": writeOptions(t, `{not json`),
-		"missing file": filepath.Join(t.TempDir(), "absent.json"),
+		"invalid JSON":  writeOptions(t, `{not json`),
+		"trailing text": writeOptions(t, `{"domain": "file.example.org"} trailing`),
+		"two objects":   writeOptions(t, `{"domain": "file.example.org"}{"dns_ttl": 5}`),
+		"missing file":  filepath.Join(t.TempDir(), "absent.json"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			logs := captureLogs(t)
@@ -214,6 +216,14 @@ func TestOptionsFileProblemsAreWarnings(t *testing.T) {
 				t.Errorf("no warning logged:\n%s", logs)
 			}
 		})
+	}
+}
+
+func TestOptionsFileTrailingWhitespace(t *testing.T) {
+	path := writeOptions(t, "{\"domain\": \"file.example.org\"}\n\n  ")
+	config, err := Load(testRegistry(), env(map[string]string{"ADDON_OPTIONS_PATH": path, "DOMAIN": "example.com"}))
+	if err != nil || config.Domain != "file.example.org" {
+		t.Fatalf("domain = %q, %v; want the option from the file", config.Domain, err)
 	}
 }
 
