@@ -32,3 +32,13 @@ go build -trimpath -tags netgo -ldflags="-s -w -X main.version=${VERSION}" -o ho
 [tasks.run]
 description = "Run the server (reads settings from the environment)"
 run = "go run . server"
+
+[tasks."test:tags"]
+description = "Test the single-provider build variants"
+run = '''
+for tags in single_provider,netcup_ccp single_provider; do
+  echo "go test -tags ${tags}"
+  go vet -tags "${tags}" ./...
+  go test -tags "${tags}" ./...
+done
+'''

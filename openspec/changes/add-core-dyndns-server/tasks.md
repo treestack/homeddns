@@ -53,10 +53,10 @@
 
 ## 10. netcup provider
 
-- [ ] 10.1 Implement credential loading (settings, then `~/.homeddns/netcup_credentials` with comments, unknown-key errors naming file and line, incomplete → error naming settings and path, no values in errors); verify with tests using a temp home directory
-- [ ] 10.2 Implement the API client (JSON envelope, size-limited body, HTTP/API errors naming the action, rate-limit warning) and the session handling (single mutex, 10-min idle replacement, retry once after rejection, logout on `Close`); verify with an `httptest` fake netcup server for reuse, idle replacement, concurrent first use, retry, persistent rejection, rate limit and logout
-- [ ] 10.3 Implement `Get`, `Upsert` (delta-only, existing ID, no write when unchanged, TTL ignored) and conditional `Delete` (delete flag) with relative names and case-insensitive matching; verify with fake-server tests asserting the exact request payloads, and the shared contract test from 3.3
-- [ ] 10.4 Register as `netcup_ccp` and add `internal/providers/netcup.go` with `//go:build !single_provider || netcup_ccp`; verify `go build -tags single_provider,netcup_ccp` and a default build both list `netcup_ccp`, and `-tags single_provider` alone lists none
+- [x] 10.1 Implement credential loading (settings, then `~/.homeddns/netcup_credentials` with comments, unknown-key errors naming file and line, incomplete → error naming settings and path, no values in errors); verify with tests using a temp home directory
+- [x] 10.2 Implement the API client (JSON envelope, size-limited body, HTTP/API errors naming the action, rate-limit warning) and the session handling (single mutex, 10-min idle replacement, retry once after rejection, logout on `Close`); verify with an `httptest` fake netcup server for reuse, idle replacement, concurrent first use, retry, persistent rejection, rate limit and logout
+- [x] 10.3 Implement `Get`, `Upsert` (delta-only, existing ID, no write when unchanged, TTL ignored) and conditional `Delete` (delete flag) with relative names and case-insensitive matching; verify with fake-server tests asserting the exact request payloads, and the shared contract test from 3.3
+- [x] 10.4 Register as `netcup_ccp` and add `internal/providers/netcup.go` with `//go:build !single_provider || netcup_ccp`; verify `go build -tags single_provider,netcup_ccp` and a default build both list `netcup_ccp`, and `-tags single_provider` alone lists none
 
 ## 11. CLI
 
