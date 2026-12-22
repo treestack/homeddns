@@ -3,7 +3,8 @@
 //
 // A provider lives in its own package and registers a Factory from its
 // init function. Which providers are part of a binary is decided at build
-// time by importing their packages (see internal/providers).
+// time by the provider_<name>.go files of package main, which import
+// their packages under build tags.
 package provider
 
 import (

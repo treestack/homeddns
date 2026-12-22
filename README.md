@@ -124,7 +124,7 @@ and `TAGS` to build with a single provider (`TAGS=single_provider,netcup_ccp mis
    calling `provider.Register("<name>", factory)` from `init`. Read settings
    only through the `provider.Settings` passed to the factory.
 2. Run `providertest.RunContract` against it in its tests.
-3. Add `internal/providers/<name>.go` with
+3. Add `provider_<name>.go` in the repository root (package `main`) with
    `//go:build !single_provider || <name>` and a blank import of the package.
 
 ## License

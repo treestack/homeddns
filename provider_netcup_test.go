@@ -1,5 +1,5 @@
 //go:build !single_provider || netcup_ccp
 
-package providers
+package main
 
 const netcupIncluded = true

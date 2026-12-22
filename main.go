@@ -16,7 +16,6 @@ import (
 	"github.com/treestack/homeddns/internal/config"
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
-	_ "github.com/treestack/homeddns/internal/providers" // providers included in this build
 	"github.com/treestack/homeddns/internal/server"
 	"github.com/treestack/homeddns/internal/update"
 )
