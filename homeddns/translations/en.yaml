@@ -1,0 +1,76 @@
+configuration:
+  auth_username:
+    name: Username
+    description: Username routers use for HTTP Basic Auth.
+  auth_password:
+    name: Password
+    description: Password routers use for HTTP Basic Auth.
+  dns_provider:
+    name: DNS provider
+    description: Where your domain's DNS records are hosted.
+  domain:
+    name: Domain
+    description: >-
+      Your DNS zone, e.g. example.com. Hostnames below it are updated in this
+      zone; other hostnames use the zone from the Public Suffix List.
+  allowed_hostnames:
+    name: Allowed hostnames
+    description: >-
+      Comma-separated hostnames clients may update, e.g. home.example.com.
+      "*.example.com" allows every name below example.com. Empty allows all.
+  dns_ttl:
+    name: Record TTL
+    description: Time to live of the records in seconds.
+  trusted_proxies:
+    name: Trusted proxies
+    description: >-
+      Comma-separated addresses or CIDRs of reverse proxies whose
+      X-Forwarded-For header is trusted. Leave empty without a proxy.
+  allow_private_ips:
+    name: Allow private addresses
+    description: Accept private, CGNAT and other non-public addresses.
+  cleanup_stale_record:
+    name: Delete the other address family
+    description: >-
+      After updating the A (IPv4) record, delete the AAAA (IPv6) record, and
+      the other way round. Useful when a router only reports one family.
+  ssl:
+    name: HTTPS
+    description: Serve HTTPS with a certificate from /ssl.
+  certfile:
+    name: Certificate file
+    description: Certificate chain in /ssl.
+  keyfile:
+    name: Private key file
+    description: Private key in /ssl.
+  log_level:
+    name: Log level
+    description: How much the add-on logs.
+  netcup_customer_number:
+    name: netcup customer number
+    description: Only for netcup. Your customer number in the netcup CCP.
+  netcup_api_key:
+    name: netcup API key
+    description: Only for netcup. Created in the CCP under Stammdaten → API.
+  netcup_api_password:
+    name: netcup API password
+    description: Only for netcup. The API password from the CCP.
+  aws_access_key_id:
+    name: AWS access key ID
+    description: Only for Route53. Access key of an IAM user allowed to change the zone.
+  aws_secret_access_key:
+    name: AWS secret access key
+    description: Only for Route53. Secret of the access key.
+  aws_session_token:
+    name: AWS session token
+    description: Only for Route53 with temporary credentials. Usually empty.
+  aws_region:
+    name: AWS region
+    description: Only for Route53. Usually empty; defaults to us-east-1.
+  route53_zone_id:
+    name: Route53 hosted zone ID
+    description: >-
+      Only for Route53. Fixed hosted zone, e.g. Z0123456789ABC. Without it the
+      zone is found by name, which needs the route53:ListHostedZones permission.
+network:
+  8053/tcp: DynDNS update endpoint for your routers.

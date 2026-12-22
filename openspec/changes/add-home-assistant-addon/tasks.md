@@ -3,7 +3,7 @@
 ## 1. Add-on files
 
 - [x] 1.1 Add `repository.yaml` and `homeddns/config.yaml` (name, slug, version, arch, image, `init: false`, port 8053, `/ssl` read-only, options and schema as in the spec, no Ingress, no port option); verify with the add-on linter locally (container) and that every schema key maps to a setting the server reads
-- [ ] 1.2 Add `homeddns/translations/en.yaml`, `homeddns/DOCS.md`, `homeddns/README.md`, `icon.png` and `logo.png`; verify every option has a translation and the docs match the options
+- [x] 1.2 Add `homeddns/translations/en.yaml`, `homeddns/DOCS.md`, `homeddns/README.md`, `icon.png` and `logo.png`; verify every option has a translation and the docs match the options
 
 ## 2. Add-on image
 

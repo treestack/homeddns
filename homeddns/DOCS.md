@@ -1,0 +1,58 @@
+# HomeDDNS
+
+HomeDDNS lets your routers keep DNS records of your own domain up to date,
+like a DynDNS service, but at your DNS provider: netcup (CCP API) or AWS
+Route53.
+
+## Setup
+
+1. Set a **username** and **password**. Routers log in with them.
+2. Choose your **DNS provider** and enter its credentials:
+   - **netcup**: customer number, API key and API password from the CCP
+     (Stammdaten → API).
+   - **AWS Route53**: an access key of an IAM user that may change your
+     hosted zone. With **Route53 hosted zone ID** set, the user needs no
+     permission to list zones.
+3. Set **Domain** to your zone (e.g. `example.com`) and **Allowed hostnames**
+   to the names routers may update (e.g. `home.example.com`). Without an
+   allowlist, anyone with the password can change any name in your zones.
+4. Start the add-on and check its log.
+
+Routers must reach the add-on on port 8053 (change the host port under
+Network). From the internet, forward a port or use a reverse proxy; behind a
+proxy, set **Trusted proxies** to its address.
+
+## HTTPS
+
+Turn on **HTTPS** to serve TLS with a certificate from Home Assistant's
+`/ssl` folder, for example from the Let's Encrypt add-on. **Certificate
+file** and **Private key file** are file names in `/ssl`
+(defaults `fullchain.pem` and `privkey.pem`).
+
+## Router setup
+
+Update URL, dyndns2 style:
+
+```
+https://<your-host>:8053/nic/update?hostname=home.example.com&myip=<ipaddr>&myipv6=<ip6addr>
+```
+
+- **Fritz!Box**: Internet → Permit Access → DynDNS, provider "User-defined",
+  update URL `https://<your-host>:8053/nic/update?hostname=<domain>&myip=<ipaddr>&myipv6=<ip6addr>`,
+  plus domain, username and password.
+- **UniFi**: custom DynDNS with service `dyndns`, server
+  `<your-host>:8053/nic/update?hostname=%h&myip=%i`.
+
+Without `myip`, the address the router connects from is used.
+
+## Responses
+
+| Response | Meaning |
+|---|---|
+| `good <addresses>` | records updated |
+| `nochg <addresses>` | records already had these addresses |
+| `notfqdn` | hostname missing or invalid |
+| `nohost` | hostname not in the allowlist |
+| `911` | the DNS provider failed; see the add-on log |
+
+More: <https://github.com/treestack/homeddns>
