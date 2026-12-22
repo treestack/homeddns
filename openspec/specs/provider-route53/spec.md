@@ -6,12 +6,12 @@ Manages A and AAAA records in AWS Route53 public hosted zones, registered as the
 
 ## Requirements
 
-### Requirement: Registration
-The provider SHALL register under the name `aws_route53`, so it can be selected with `DNS_PROVIDER=aws_route53` or the alias `route53`, and SHALL be part of default builds and of builds with the tags `single_provider,aws_route53`.
+### Requirement: Provider name
+The provider SHALL register under the name `aws_route53`, so it can be selected with `DNS_PROVIDER=aws_route53` or the alias `route53`, and SHALL be part of every build.
 
-#### Scenario: Route53-only build
-- **WHEN** the binary is built with the tags `single_provider,aws_route53`
-- **THEN** listing the providers shows only `aws_route53`, and `DNS_PROVIDER` may be left unset
+#### Scenario: Listing the providers
+- **WHEN** `homeddns --list-providers` runs
+- **THEN** the output includes `aws_route53`
 
 ### Requirement: Credentials
 The provider SHALL use the standard AWS credential chain. When `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are available from the settings lookup, they SHALL be used as static credentials, with `AWS_SESSION_TOKEN` if set. `AWS_REGION` from the settings lookup SHALL be used if set.

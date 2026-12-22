@@ -86,13 +86,6 @@ When `DNS_PROVIDER` is not set, the system SHALL use `netcup_ccp` if it is inclu
 - **WHEN** `DNS_PROVIDER` is unset and the build includes only one provider, which is not `netcup_ccp`
 - **THEN** that provider is used
 
-### Requirement: Single-provider builds
-It SHALL be possible to build a binary that includes only one chosen provider. A build that selects no provider explicitly SHALL include all providers.
-
-#### Scenario: Netcup-only build
-- **WHEN** the binary is built for netcup only
-- **THEN** listing the providers shows only `netcup_ccp`
-
 ### Requirement: Provider resources released on shutdown
 The system SHALL release the provider's resources when the server stops, including when the server fails to start listening.
 
