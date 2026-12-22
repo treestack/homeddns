@@ -7,8 +7,8 @@
 
 ## 2. Zones
 
-- [ ] 2.1 Implement the in-memory fake Route53 API for tests (zones with private flag, record sets, paging of `ListHostedZones`, start-name/type semantics of `ListResourceRecordSets`, `\052` names, change batches with UPSERT/DELETE validation); verify with its own small tests
-- [ ] 2.2 Implement zone discovery (all pages, public only, longest suffix at a label boundary, error naming the hostname) and the per-hostname cache (hits only, mutex); verify with tests for delegated subzones, private zones, label boundaries, no match, paging, one listing for repeated updates, a retry after a miss, concurrent lookups under `-race`, and no listing with `ROUTE53_ZONE_ID`
+- [x] 2.1 Implement the in-memory fake Route53 API for tests (zones with private flag, record sets, paging of `ListHostedZones`, start-name/type semantics of `ListResourceRecordSets`, `\052` names, change batches with UPSERT/DELETE validation); verify with its own small tests
+- [x] 2.2 Implement zone discovery (all pages, public only, longest suffix at a label boundary, error naming the hostname) and the per-hostname cache (hits only, mutex); verify with tests for delegated subzones, private zones, label boundaries, no match, paging, one listing for repeated updates, a retry after a miss, concurrent lookups under `-race`, and no listing with `ROUTE53_ZONE_ID`
 
 ## 3. Records
 
