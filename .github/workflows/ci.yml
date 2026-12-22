@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - name: Format
+        run: mise run fmt:check
+      - name: Vet
+        run: go vet ./... && go vet -tags live ./...
+      - name: Test
+        run: mise run test
+      - name: Race test
+        run: mise run test:race
+      - name: Vulnerabilities
+        run: mise run vuln
+      - name: Lint workflows
+        run: mise run lint:actions
+      - name: Release configuration
+        run: mise run release:check
+      - name: Snapshot build
+        run: goreleaser build --snapshot --clean
