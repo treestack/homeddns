@@ -66,9 +66,9 @@
 
 ## 12. Integration checks
 
-- [ ] 12.1 Run `mise run fmt`, `go vet ./...` and `mise run test` (with `-race` where cgo is available); verify all pass
-- [ ] 12.2 Start the built binary with a fake netcup endpoint (or the fake provider via a test build) and exercise `/health`, a standard update, a path update, a wrong password and `version`/`--list-providers` with curl; verify the responses match the update-api and cli specs
-- [ ] 12.3 Run `openspec validate add-core-dyndns-server --strict`; verify it passes
+- [x] 12.1 Run `mise run fmt`, `go vet ./...` and `mise run test` (with `-race` where cgo is available); verify all pass
+- [x] 12.2 Start the built binary with a fake netcup endpoint (or the fake provider via a test build) and exercise `/health`, a standard update, a path update, a wrong password and `version`/`--list-providers` with curl; verify the responses match the update-api and cli specs
+- [x] 12.3 Run `openspec validate add-core-dyndns-server --strict`; verify it passes
 
 ## Workflow follow-up
 

@@ -5,11 +5,14 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
@@ -184,5 +187,79 @@ func TestUpdateRejectsWrongFamily(t *testing.T) {
 	}
 	if len(h.fake.Calls()) != 0 {
 		t.Fatalf("provider called: %v", h.fake.Calls())
+	}
+}
+
+// TestEndToEnd runs the real HTTP server with the fake provider and talks
+// to it over the network.
+func TestEndToEnd(t *testing.T) {
+	h := newHarness(t, map[string]string{"ALLOWED_HOSTNAMES": "home.example.com", "ALLOW_PRIVATE_IPS": "true"})
+	serve = server.Run
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	h.env.ctx = ctx
+	done := make(chan error, 1)
+	go func() { done <- run(h.env, []string{"server", "--port", strconv.Itoa(port)}) }()
+
+	base := fmt.Sprintf("http://127.0.0.1:%d", port)
+	get := func(path string, user, password string) (int, string) {
+		req, _ := http.NewRequest("GET", base+path, nil)
+		if user != "" {
+			req.SetBasicAuth(user, password)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0, err.Error()
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if code, _ := get("/health", "", ""); code == 200 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("server did not start")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	checks := []struct {
+		path, password string
+		code           int
+		body           string
+	}{
+		{"/health", "", 200, "OK\n"},
+		{"/nic/update?hostname=home.example.com&myip=198.51.0.10", "p", 200, "good 198.51.0.10\n"},
+		{"/nic/update?hostname=home.example.com&myip=198.51.0.10", "p", 200, "nochg 198.51.0.10\n"},
+		{"/home.example.com", "p", 200, "good\n"}, // client 127.0.0.1, allowed by ALLOW_PRIVATE_IPS
+		{"/nic/update?hostname=nas.example.com", "p", 403, "nohost\n"},
+		{"/nic/update?hostname=home.example.com", "wrong", 401, ""},
+	}
+	for _, c := range checks {
+		user := ""
+		if c.password != "" {
+			user = "u"
+		}
+		code, body := get(c.path, user, c.password)
+		if code != c.code || (c.body != "" && body != c.body) {
+			t.Errorf("GET %s = %d %q, want %d %q", c.path, code, body, c.code, c.body)
+		}
+	}
+
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("server returned %v", err)
+	}
+	if !h.fake.Closed() {
+		t.Fatal("provider not closed on shutdown")
 	}
 }
