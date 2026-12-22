@@ -1,0 +1,48 @@
+name: HomeDDNS
+version: "0.2.0" # must match the release tag; checked by the release workflow
+slug: homeddns
+description: Self-hosted DynDNS server that updates your domain's records at netcup or AWS Route53
+url: https://github.com/treestack/homeddns
+arch:
+  - aarch64
+  - amd64
+image: ghcr.io/treestack/homeddns-addon
+init: false
+startup: services
+ports:
+  8053/tcp: 8053
+map:
+  - type: ssl
+options:
+  auth_username: dyndns
+  auth_password: null
+  dns_provider: netcup_ccp
+  dns_ttl: 60
+  allow_private_ips: false
+  cleanup_stale_record: false
+  ssl: false
+  certfile: fullchain.pem
+  keyfile: privkey.pem
+  log_level: info
+schema:
+  auth_username: str
+  auth_password: password
+  dns_provider: list(netcup_ccp|aws_route53)
+  domain: str?
+  allowed_hostnames: str?
+  dns_ttl: int(30,86400)
+  trusted_proxies: str?
+  allow_private_ips: bool
+  cleanup_stale_record: bool
+  ssl: bool
+  certfile: str
+  keyfile: str
+  log_level: list(debug|info|warn|error)
+  netcup_customer_number: str?
+  netcup_api_key: password?
+  netcup_api_password: password?
+  aws_access_key_id: str?
+  aws_secret_access_key: password?
+  aws_session_token: password?
+  aws_region: str?
+  route53_zone_id: str?

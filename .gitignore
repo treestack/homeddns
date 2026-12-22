@@ -1,6 +1,5 @@
 # Build output
-/homeddns
-/homeddns-*
+/bin/
 /dist/
 
 # Local settings

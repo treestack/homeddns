@@ -1,0 +1,5 @@
+# Home Assistant add-on repository: add https://github.com/treestack/homeddns
+# in the add-on store. The add-on itself is in homeddns/.
+name: HomeDDNS
+url: https://github.com/treestack/homeddns
+maintainer: The HomeDDNS contributors

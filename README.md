@@ -242,7 +242,7 @@ mise run release:snapshot
                     # build archives and local images in dist/ without publishing
 ROUTE53_TEST_HOSTNAME=ddns-test.example.com mise run test:route53
                     # live check against your Route53 zone (unused hostname; cleans up)
-mise run build      # build ./homeddns (static, version "dev")
+mise run build      # build bin/homeddns (static, version "dev")
 mise run run        # run the server with settings from the environment
 ```
 
