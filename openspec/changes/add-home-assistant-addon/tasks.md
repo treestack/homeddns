@@ -11,7 +11,7 @@
 
 ## 3. CI and release
 
-- [ ] 3.1 Add the add-on linter to CI and the version check (add-on version and Kubernetes base tag against the pushed tag) to the release workflow; verify with actionlint and by running the check script locally with matching and mismatching versions
+- [x] 3.1 Add the add-on linter to CI and the version check (add-on version and Kubernetes base tag against the pushed tag) to the release workflow; verify with actionlint and by running the check script locally with matching and mismatching versions
 - [ ] 3.2 README: installing the add-on, and the version bump in the release steps; verify names match
 
 ## 4. Live verification (each step only with the user's OK)

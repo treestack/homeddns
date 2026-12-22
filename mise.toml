@@ -60,6 +60,11 @@ if [ "${k8s}" != "${version}" ]; then
   echo "deploy/kubernetes/base/kustomization.yaml has image tag ${k8s}, release is ${version}" >&2
   exit 1
 fi
+addon="$(sed -n 's/^version: *"\{0,1\}\([^" #]*\).*/\1/p' homeddns/config.yaml)"
+if [ "${addon}" != "${version}" ]; then
+  echo "homeddns/config.yaml has add-on version ${addon}, release is ${version}" >&2
+  exit 1
+fi
 echo "versions match ${version}"
 '''
 
