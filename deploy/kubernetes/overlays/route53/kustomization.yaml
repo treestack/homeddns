@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - serviceaccount.yaml
+
+# Copy secret.env.example to secret.env (ignored by Git) and fill it in.
+secretGenerator:
+  - name: homeddns
+    envs:
+      - secret.env
+
+patches:
+  - target:
+      kind: Deployment
+      name: homeddns
+    patch: |-
+      - op: add
+        path: /spec/template/spec/serviceAccountName
+        value: homeddns
+      - op: replace
+        path: /spec/template/spec/automountServiceAccountToken
+        value: true

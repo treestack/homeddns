@@ -5,3 +5,6 @@
 
 # Local settings
 .env.local
+
+# Kubernetes overlay secrets
+deploy/kubernetes/overlays/*/secret.env

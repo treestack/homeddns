@@ -2,7 +2,7 @@
 
 ## 1. Manifests
 
-- [ ] 1.1 Write the base (Deployment with hardened pod, probes, resources; ClusterIP Service; image pinned to `0.1.0`) and the overlays `netcup` and `route53` (secretGenerator from `secret.env`, committed `secret.env.example`, IRSA ServiceAccount); ignore `secret.env`; verify every overlay renders with `kubectl kustomize`
+- [x] 1.1 Write the base (Deployment with hardened pod, probes, resources; ClusterIP Service; image pinned to `0.1.0`) and the overlays `netcup` and `route53` (secretGenerator from `secret.env`, committed `secret.env.example`, IRSA ServiceAccount); ignore `secret.env`; verify every overlay renders with `kubectl kustomize`
 - [ ] 1.2 Pin kubeconform in mise and add `lint:k8s` (render each overlay, validate strictly); add it to CI; verify it passes, and fails on a deliberately misspelled field
 
 ## 2. Release coupling
