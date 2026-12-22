@@ -28,6 +28,39 @@ the server on port 8053. Arguments are passed to the binary, for example
 `docker run --rm ghcr.io/treestack/homeddns version`. For TLS, mount your
 certificates at `/ssl/`.
 
+### Kubernetes
+
+Kustomize manifests are in [`deploy/kubernetes`](deploy/kubernetes): a base
+with a hardened Deployment (non-root, read-only root filesystem, no
+capabilities, probes on `/health`; passes the `restricted` Pod Security
+Standard) and a ClusterIP Service on port 80, plus the example overlays
+`netcup` and `route53`.
+
+```sh
+cd deploy/kubernetes/overlays/netcup
+cp secret.env.example secret.env   # fill in; secret.env is ignored by Git
+kubectl apply -n homeddns -k .
+```
+
+Settings and credentials come from a Secret generated from `secret.env`. The
+`route53` overlay runs the pod with a ServiceAccount for
+[IRSA](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html):
+set its `eks.amazonaws.com/role-arn` annotation to a role with the Route53
+permissions below, and leave the AWS keys out of `secret.env`.
+
+To use the manifests from your own kustomization, reference a release
+(v0.2.0 or later):
+
+```yaml
+resources:
+  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.2.0
+```
+
+To reach the server from routers, expose the Service through your Ingress
+controller or a LoadBalancer. Behind an Ingress, set `TRUSTED_PROXIES` to the
+controller's pod network (e.g. `10.42.0.0/16`) so the client address is taken
+from `X-Forwarded-For`, and let the Ingress terminate TLS.
+
 ### Binaries
 
 Every [release](https://github.com/treestack/homeddns/releases) has static
@@ -203,6 +236,7 @@ mise run test:race  # tests with the race detector
 mise run fmt:check  # fail on unformatted files
 mise run vuln       # govulncheck
 mise run lint:actions    # lint the GitHub Actions workflows
+mise run lint:k8s        # render and validate the Kubernetes overlays
 mise run release:check   # check the GoReleaser configuration
 mise run release:snapshot
                     # build archives and local images in dist/ without publishing
@@ -218,7 +252,9 @@ CI runs these checks for every push to `main` and every pull request.
 
 ### Releasing
 
-1. Make sure CI passes on `main`.
+1. Set the image tag in `deploy/kubernetes/base/kustomization.yaml` to the new
+   version, commit, push and make sure CI passes on `main`. The release
+   workflow fails if the tag does not match.
 2. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`. A suffix such as
    `v0.2.0-rc.1` makes a pre-release.
 3. The release workflow runs the checks again, then GoReleaser publishes the
