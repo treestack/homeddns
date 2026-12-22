@@ -32,7 +32,7 @@ If any credential is still missing after the settings and the file are consulted
 - **THEN** startup fails with an error naming `NETCUP_CUSTOMER_NUMBER`, `NETCUP_API_KEY`, `NETCUP_API_PASSWORD` and `~/.homeddns/netcup_credentials`
 
 ### Requirement: Shared API session
-The provider SHALL log in once and reuse the API session for subsequent calls. A session unused for more than 10 minutes SHALL be replaced by a new login before its next use. Concurrent requests SHALL NOT cause more than one login at a time.
+The provider SHALL log in once and reuse the API session for subsequent calls. A session unused for more than 10 minutes SHALL be replaced by a new login before its next use. Concurrent requests SHALL NOT cause more than one login at a time. A request waiting for another request's use of the session SHALL stop waiting when its time limit runs out and fail with a timeout error.
 
 #### Scenario: Session reused
 - **WHEN** two updates are processed 2 minutes apart
@@ -45,6 +45,10 @@ The provider SHALL log in once and reuse the API session for subsequent calls. A
 #### Scenario: Concurrent first use
 - **WHEN** two updates arrive at the same time and no session exists
 - **THEN** exactly one login is sent
+
+#### Scenario: Waiting past the time limit
+- **WHEN** an update waits for the session while another update's API call is stuck, and its 30-second limit runs out
+- **THEN** it stops waiting, sends nothing and answers `911` within the limit
 
 ### Requirement: Retry once on rejected session
 If the API rejects a call that uses a session, the provider SHALL discard the session, log in again and repeat the call once. A second rejection SHALL be returned as an error.
