@@ -1,5 +1,10 @@
 [tools]
 go = "1.27.5"
+goreleaser = "2.20.6"
+actionlint = "1.7.12"
+cosign = "3.1.7"
+syft = "1.58.0"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 
 [env]
 CGO_ENABLED = "0"
@@ -7,6 +12,33 @@ CGO_ENABLED = "0"
 [tasks.fmt]
 description = "Format Go code"
 run = "go fmt ./..."
+
+[tasks."fmt:check"]
+description = "Fail if any Go file is not gofmt-formatted"
+run = '''
+unformatted="$(gofmt -l .)"
+if [ -n "${unformatted}" ]; then
+  echo "Not formatted (run mise run fmt):" >&2
+  echo "${unformatted}" >&2
+  exit 1
+fi
+'''
+
+[tasks.vuln]
+description = "Check for known vulnerabilities in called code"
+run = "govulncheck ./..."
+
+[tasks."lint:actions"]
+description = "Lint the GitHub Actions workflows"
+run = "actionlint"
+
+[tasks."release:check"]
+description = "Check the GoReleaser configuration"
+run = "goreleaser check"
+
+[tasks."release:snapshot"]
+description = "Build release archives and images locally without publishing or signing"
+run = "goreleaser release --snapshot --clean --skip=publish,sign"
 
 [tasks.tidy]
 description = "Tidy Go modules"

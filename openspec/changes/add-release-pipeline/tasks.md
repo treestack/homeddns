@@ -2,7 +2,7 @@
 
 ## 1. Tooling
 
-- [ ] 1.1 Pin GoReleaser, actionlint, cosign, syft and govulncheck in `mise.toml`; add the tasks `fmt:check` (fails and names unformatted files), `vuln`, `lint:actions`, `release:check` and `release:snapshot`; verify each task runs locally and `fmt:check` fails on a deliberately unformatted file
+- [x] 1.1 Pin GoReleaser, actionlint, cosign, syft and govulncheck in `mise.toml`; add the tasks `fmt:check` (fails and names unformatted files), `vuln`, `lint:actions`, `release:check` and `release:snapshot`; verify each task runs locally and `fmt:check` fails on a deliberately unformatted file
 
 ## 2. GoReleaser and image
 
