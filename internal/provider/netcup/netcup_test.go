@@ -97,6 +97,30 @@ func TestContract(t *testing.T) {
 	providertest.RunContract(t, func(t *testing.T) provider.Provider { return newFakeAPI(t).client() })
 }
 
+func TestWaitingForSessionRespectsDeadline(t *testing.T) {
+	api := newFakeAPI(t)
+	client := api.client()
+	// Another call holds the session.
+	if err := client.acquire(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer client.release()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := client.Get(ctx, "example.com", "home.example.com", "A")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Get = %v, want a deadline error", err)
+	}
+	if waited := time.Since(start); waited > time.Second {
+		t.Fatalf("waited %v after the deadline", waited)
+	}
+	if n := api.count("login") + api.count("infoDnsRecords"); n != 0 {
+		t.Fatalf("%d API calls sent while waiting", n)
+	}
+}
+
 func TestSessionReused(t *testing.T) {
 	api := newFakeAPI(t)
 	client := api.client()

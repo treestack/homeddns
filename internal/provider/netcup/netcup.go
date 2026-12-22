@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/treestack/homeddns/internal/hostname"
@@ -50,7 +49,10 @@ type Client struct {
 	http     *http.Client
 	now      func() time.Time
 
-	mu       sync.Mutex // guards session and lastUsed, held for a whole API call
+	// lock guards session and lastUsed and is held for a whole API call. It
+	// is a one-slot channel instead of a mutex, so waiting for it stops
+	// when the request's context ends.
+	lock     chan struct{}
 	session  string
 	lastUsed time.Time
 }
@@ -61,8 +63,22 @@ func newClient(creds credentials, endpoint string) *Client {
 		endpoint: endpoint,
 		http:     &http.Client{Timeout: requestTimeout},
 		now:      time.Now,
+		lock:     make(chan struct{}, 1),
 	}
 }
+
+// acquire takes the session lock, or returns the context's error if it
+// ends first. Release with release.
+func (c *Client) acquire(ctx context.Context) error {
+	select {
+	case c.lock <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("netcup: waiting for the API session: %w", ctx.Err())
+	}
+}
+
+func (c *Client) release() { <-c.lock }
 
 // Name implements provider.Provider.
 func (c *Client) Name() string { return Name }
@@ -151,8 +167,10 @@ func (c *Client) call(ctx context.Context, action string, param map[string]any, 
 // discarded and the call is repeated once with a new one, because an
 // expired session looks like any other API error.
 func (c *Client) sessionCall(ctx context.Context, action string, param map[string]any, result any) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	if err := c.acquire(ctx); err != nil {
+		return err
+	}
+	defer c.release()
 
 	for attempt := 1; ; attempt++ {
 		if c.session == "" || c.now().Sub(c.lastUsed) > sessionMaxIdle {
@@ -180,7 +198,7 @@ func (c *Client) sessionCall(ctx context.Context, action string, param map[strin
 	}
 }
 
-// login opens a new session; the caller holds c.mu.
+// login opens a new session; the caller holds the session lock.
 func (c *Client) login(ctx context.Context) error {
 	var data struct {
 		Session string `json:"apisessionid"`
@@ -280,8 +298,10 @@ func (c *Client) Delete(ctx context.Context, zone string, record provider.Record
 
 // Close implements provider.Provider by ending the session, if any.
 func (c *Client) Close(ctx context.Context) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	if err := c.acquire(ctx); err != nil {
+		return err
+	}
+	defer c.release()
 	if c.session == "" {
 		return nil
 	}
