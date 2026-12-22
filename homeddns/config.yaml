@@ -1,5 +1,5 @@
 name: HomeDDNS
-version: "0.2.0" # must match the release tag; checked by the release workflow
+version: "0.2.0-rc.1" # must match the release tag; checked by the release workflow
 slug: homeddns
 description: Self-hosted DynDNS server that updates your domain's records at netcup or AWS Route53
 url: https://github.com/treestack/homeddns
