@@ -12,10 +12,10 @@
 
 ## 3. Records
 
-- [ ] 3.1 Implement `Get` (exact name/type match with `\052` normalisation, first value and TTL, `ErrNotFound` for neighbours and missing sets); verify with tests for wildcard and neighbouring records
-- [ ] 3.2 Implement `Upsert` (unchanged only for exactly one equal value with equal TTL; otherwise one UPSERT with a single value and the TTL); verify with tests for new record, unchanged, TTL change and round-robin replacement, asserting the change batches sent
-- [ ] 3.3 Implement conditional `Delete` (DELETE of the exact set for a single value, UPSERT of the remaining values for multi-value sets, `ErrNotFound` otherwise) and wrap API errors with operation and hostname; verify with tests for each delete scenario and an access-denied error, plus `providertest.RunContract`
-- [ ] 3.4 Run the update core against the Route53 provider with the fake API (dual stack, nochg, stale-record cleanup removing an old A record); verify the end-to-end results match the update-api and stale-record-cleanup specs
+- [x] 3.1 Implement `Get` (exact name/type match with `\052` normalisation, first value and TTL, `ErrNotFound` for neighbours and missing sets); verify with tests for wildcard and neighbouring records
+- [x] 3.2 Implement `Upsert` (unchanged only for exactly one equal value with equal TTL; otherwise one UPSERT with a single value and the TTL); verify with tests for new record, unchanged, TTL change and round-robin replacement, asserting the change batches sent
+- [x] 3.3 Implement conditional `Delete` (DELETE of the exact set for a single value, UPSERT of the remaining values for multi-value sets, `ErrNotFound` otherwise) and wrap API errors with operation and hostname; verify with tests for each delete scenario and an access-denied error, plus `providertest.RunContract`
+- [x] 3.4 Run the update core against the Route53 provider with the fake API (dual stack, nochg, stale-record cleanup removing an old A record); verify the end-to-end results match the update-api and stale-record-cleanup specs
 
 ## 4. Live check and docs
 

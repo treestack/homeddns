@@ -113,6 +113,13 @@ A delete SHALL only act if the record set contains the given value. If it is the
 - **WHEN** the A set holds `198.51.0.10` and `198.51.0.11` and `198.51.0.10` is deleted
 - **THEN** the set keeps only `198.51.0.11`
 
+### Requirement: Alias and routing-policy records untouched
+Record sets that are aliases or use a routing policy (set identifier) SHALL NOT be changed or deleted; operations on them SHALL fail with an error that says so.
+
+#### Scenario: Alias record with the same name
+- **WHEN** `home.example.com` type A is an alias to a load balancer and an update for it arrives
+- **THEN** no change is sent and the update answers `911`
+
 ### Requirement: API errors
 Errors from the Route53 API SHALL be returned with the operation and hostname, so they appear in the update's error log.
 
