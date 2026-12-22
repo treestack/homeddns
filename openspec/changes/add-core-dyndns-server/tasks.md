@@ -25,9 +25,9 @@
 
 ## 5. Hostname policy
 
-- [ ] 5.1 Implement normalisation and validation in `internal/hostname` (lower-case, `%2a`, trailing dot, label rules, wildcard position, length); verify with table tests for every hostname-policy validation scenario
-- [ ] 5.2 Implement zone detection (`DOMAIN` first, then Public Suffix List; apex → `@`; public suffix → error) and relative-name computation; add `golang.org/x/net`; verify with table tests including `example.co.uk`, delegated `dyn.example.com` and apex
-- [ ] 5.3 Implement allowlist parsing and matching (exact, `*.suffix` at any depth, literal wildcard, suffix itself excluded, empty = allow all); verify with table tests for each allowlist scenario
+- [x] 5.1 Implement normalisation and validation in `internal/hostname` (lower-case, `%2a`, trailing dot, label rules, wildcard position, length); verify with table tests for every hostname-policy validation scenario
+- [x] 5.2 Implement zone detection (`DOMAIN` first, then Public Suffix List; apex → `@`; public suffix → error) and relative-name computation; add `golang.org/x/net`; verify with table tests including `example.co.uk`, delegated `dyn.example.com` and apex
+- [x] 5.3 Implement allowlist parsing and matching (exact, `*.suffix` at any depth, literal wildcard, suffix itself excluded, empty = allow all); verify with table tests for each allowlist scenario
 
 ## 6. Client address
 
