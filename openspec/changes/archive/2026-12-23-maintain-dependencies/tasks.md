@@ -14,4 +14,4 @@
 ## 3. Docs and verification
 
 - [x] 3.1 Mention Dependabot and the weekly run in the README's development section
-- [ ] 3.2 Run `mise run fmt:check`, `mise run test`, `mise run lint:actions`, `mise run lint:k8s`, `mise run release:check` and `openspec validate maintain-dependencies --strict`; verify all pass; after the push, verify CI passes on GitHub
+- [x] 3.2 Run `mise run fmt:check`, `mise run test`, `mise run lint:actions`, `mise run lint:k8s`, `mise run release:check` and `openspec validate maintain-dependencies --strict`; verify all pass; after the push, verify CI passes on GitHub
