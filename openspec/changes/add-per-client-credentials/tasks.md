@@ -20,4 +20,4 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run `mise run fmt:check`, `go vet ./...` (also `-tags live`), `mise run test`, `mise run test:race`, `mise run vuln` and `openspec validate add-per-client-credentials --strict`; verify all pass
+- [x] 4.1 Run `mise run fmt:check`, `go vet ./...` (also `-tags live`), `mise run test`, `mise run test:race`, `mise run vuln` and `openspec validate add-per-client-credentials --strict`; verify all pass
