@@ -51,7 +51,7 @@ Each release SHALL publish a multi-architecture image `ghcr.io/treestack/homeddn
 
 #### Scenario: Run a command
 - **WHEN** a user runs the image with the arguments `--list-providers`
-- **THEN** it prints `aws_route53` and `netcup_ccp` and exits
+- **THEN** it prints `aws_route53`, `cloudflare` and `netcup_ccp` and exits
 
 #### Scenario: Non-root user
 - **WHEN** the image runs without a user override
