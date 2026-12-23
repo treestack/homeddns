@@ -452,6 +452,8 @@ option. `LOG_LEVEL=debug` includes additional diagnostics.
   deleted in the CCP at any time.
 - Secrets are never written to the log.
 
+Found a vulnerability? Please report it privately, see [SECURITY.md](SECURITY.md).
+
 ### Verifying a release
 
 The release checksums and both images are signed keylessly with
@@ -513,8 +515,9 @@ mise run run        # run the server with settings from the environment
 
 Set `VERSION` to stamp a version into the binary (`VERSION=1.0.0 mise run build`).
 
-CI runs these checks for every push to `main`, every pull request and once a
-week, so newly published vulnerabilities show up. Dependabot opens weekly
+Changes reach `main` only through pull requests that pass CI. CI runs these
+checks for every push to `main`, every pull request and once a week, so newly
+published vulnerabilities show up. Dependabot opens weekly
 pull requests for GitHub Actions, base images and Go modules. Go and the tools
 in `mise.toml` are updated by hand; a failing vulnerability scan in the weekly
 run is the reminder for Go.
@@ -522,8 +525,8 @@ run is the reminder for Go.
 ### Releasing
 
 1. Set the new version in `deploy/kubernetes/base/kustomization.yaml`
-   (`newTag`) and `homeddns/config.yaml` (`version`), commit, push and make
-   sure CI passes on `main`. The release workflow fails if either does not
+   (`newTag`) and `homeddns/config.yaml` (`version`) in a pull request and
+   merge it once CI passes. The release workflow fails if either does not
    match the tag (`TAG=v1.2.3 mise run release:versions` checks it locally).
 2. Tag and push: `git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3`. A
    suffix such as `v1.2.3-rc.1` makes a pre-release.
