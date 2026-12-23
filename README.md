@@ -11,11 +11,11 @@ network. No third-party DynDNS account is needed.
 
 Inspired by markussiebert's original HomeDDNS.
 
-Supported DNS providers: **netcup** (CCP API) and **AWS Route53**.
+Supported DNS providers: **netcup** (CCP API), **AWS Route53** and **Cloudflare**.
 
 ```
 router ──dyndns2 update──▶ HomeDDNS ──provider API──▶ DNS record
-         (Basic Auth)                 (netcup / Route53)
+         (Basic Auth)                 (netcup / Route53 / Cloudflare)
 ```
 
 HomeDDNS speaks the dyndns2 protocol that most routers and update clients
@@ -251,6 +251,31 @@ Records get `DNS_TTL`. An update replaces a multi-value record set with the
 single new address. Private zones are ignored; alias and routing-policy
 records are never changed.
 
+### Cloudflare
+
+Your domain needs to be a zone in your Cloudflare account.
+
+1. Under My Profile → API Tokens, create a token from the template **Edit
+   zone DNS**, limited to your zone (permission Zone → DNS → Edit).
+2. Copy the zone ID from the zone's Overview page (recommended), or add the
+   permission Zone → Zone → Read so HomeDDNS can find the zone by name.
+3. Set `DNS_PROVIDER=cloudflare` and:
+
+| Setting | Description |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | the API token |
+| `CLOUDFLARE_ZONE_ID` | the zone ID; recommended |
+
+Without `CLOUDFLARE_ZONE_ID`, the zone of a hostname is the active zone named
+like the hostname or its longest parent domain.
+
+Records get `DNS_TTL`, which Cloudflare accepts from 60 to 86400 seconds
+(30 on Enterprise). An update replaces all records of the name and type with
+one record. A record that is proxied (orange cloud) stays proxied with an
+automatic TTL, and its comment and tags are kept; new records are created as
+DNS only. HomeDDNS has not been tested against the real Cloudflare API by its
+maintainers yet; reports are welcome.
+
 ## Reaching HomeDDNS
 
 The router must be able to reach HomeDDNS. There are two ways:
@@ -412,7 +437,7 @@ listed under [Provider setup](#provider-setup).
 |---|---|---|
 | `AUTH_USERNAME` | required for `server` | Basic Auth username |
 | `AUTH_PASSWORD` | required for `server` | Basic Auth password (plain text) |
-| `DNS_PROVIDER` | `netcup_ccp` | `netcup_ccp` or `aws_route53` (alias `route53`) |
+| `DNS_PROVIDER` | `netcup_ccp` | `netcup_ccp`, `aws_route53` (alias `route53`) or `cloudflare` |
 | `DOMAIN` | — | zone for hostnames within it; otherwise the zone comes from the Public Suffix List. Required for `update` |
 | `ALLOWED_HOSTNAMES` | all | comma-separated hostnames; `*.suffix` allows every name below `suffix` |
 | `DNS_TTL` | `60` | record TTL in seconds (positive) |
@@ -448,7 +473,8 @@ option. `LOG_LEVEL=debug` includes additional diagnostics.
   internet. After 10 failed logins within 15 minutes, a client is blocked
   for 15 minutes.
 - **Give the provider credentials as little as possible:** for Route53, the
-  policy above limited to your zone; for netcup, the API key can be
+  policy above limited to your zone; for Cloudflare, a token limited to DNS
+  edits in your zone; for netcup, the API key can be
   deleted in the CCP at any time.
 - Secrets are never written to the log.
 
@@ -487,7 +513,7 @@ Look at the log first (`docker logs homeddns`, the add-on's Log tab,
 | `nohost` | The hostname is not in `ALLOWED_HOSTNAMES`; add it or a `*.` pattern. |
 | `notfqdn` | The hostname is missing, or the router did not replace its placeholder (check the update URL). |
 | `911`, log says the address is not public | HomeDDNS got a private or CGNAT address: the router reaches it inside the LAN without sending `myip`, or the connection has no public IPv4 (see [Reaching HomeDDNS](#reaching-homeddns)). |
-| `911`, log shows a provider error | Wrong credentials, or the zone is not found: check `DOMAIN`, the Route53 zone ID or IAM policy (`AccessDenied` names the missing action), or that the zone is managed at netcup. |
+| `911`, log shows a provider error | Wrong credentials, or the zone is not found: check `DOMAIN`, the Route53 zone ID or IAM policy (`AccessDenied` names the missing action), the Cloudflare token's permissions and zone ID, or that the zone is managed at netcup. |
 | Router reports success, but DNS shows the old address | Resolvers cache the old record until its TTL runs out; ask the provider's name server directly: `dig home.example.com @<name server>`. |
 | The server does not start | The log names the missing setting, e.g. `AUTH_PASSWORD` or the provider credentials. |
 
@@ -509,6 +535,8 @@ mise run release:snapshot
                     # build archives and local images in dist/ without publishing
 ROUTE53_TEST_HOSTNAME=ddns-test.example.com mise run test:route53
                     # live check against your Route53 zone (unused hostname; cleans up)
+CLOUDFLARE_TEST_HOSTNAME=ddns-test.example.com mise run test:cloudflare
+                    # the same against your Cloudflare zone (needs CLOUDFLARE_API_TOKEN)
 mise run build      # build bin/homeddns (static, version "dev")
 mise run run        # run the server with settings from the environment
 ```

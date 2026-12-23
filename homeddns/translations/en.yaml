@@ -75,5 +75,15 @@ configuration:
     description: >-
       Only for Route53. Fixed hosted zone, e.g. Z0123456789ABC. Without it the
       zone is found by name, which needs the route53:ListHostedZones permission.
+  cloudflare_api_token:
+    name: Cloudflare API token
+    description: >-
+      Only for Cloudflare. An API token with the permission Zone → DNS → Edit
+      for your zone (plus Zone → Zone → Read without a zone ID).
+  cloudflare_zone_id:
+    name: Cloudflare zone ID
+    description: >-
+      Only for Cloudflare. Fixed zone ID from the zone's Overview page. Without
+      it the zone is found by name.
 network:
   8053/tcp: DynDNS update endpoint for your routers.

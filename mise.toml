@@ -102,6 +102,16 @@ go build -trimpath -tags netgo -ldflags="-s -w -X main.version=${VERSION}" -o bi
 description = "Run the server (reads settings from the environment)"
 run = "go run . server"
 
+[tasks."test:cloudflare"]
+description = "Live check against a real Cloudflare zone (needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_TEST_HOSTNAME)"
+run = '''
+if [ -z "${CLOUDFLARE_TEST_HOSTNAME}" ] || [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
+  echo "Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_TEST_HOSTNAME (an unused name in one of your zones)" >&2
+  exit 1
+fi
+go test -tags live -count=1 -run TestLive -v ./internal/provider/cloudflare/
+'''
+
 [tasks."test:route53"]
 description = "Live check against a real Route53 zone (needs AWS credentials and ROUTE53_TEST_HOSTNAME)"
 run = '''
