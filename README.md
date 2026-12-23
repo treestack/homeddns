@@ -32,7 +32,7 @@ a Home Assistant add-on, on Kubernetes or as a single static binary.
 
 **Contents:** [Quick start](#quick-start) ·
 [Installation](#installation) · [Provider setup](#provider-setup) ·
-[Reaching HomeDDNS](#reaching-homeddns) · [Router setup](#router-setup) ·
+[Several routers](#several-routers) · [Reaching HomeDDNS](#reaching-homeddns) · [Router setup](#router-setup) ·
 [Update API](#update-api) · [Settings](#settings) · [Security](#security) ·
 [Troubleshooting](#troubleshooting) · [Development](#development)
 
@@ -284,6 +284,64 @@ automatic TTL, and its comment and tags are kept; new records are created as
 DNS only. HomeDDNS has not been tested against the real Cloudflare API by its
 maintainers yet; reports are welcome.
 
+## Several routers
+
+With `AUTH_USERNAME` and `AUTH_PASSWORD`, every router shares one login and
+may update every name in `ALLOWED_HOSTNAMES`. Give each router its own login
+instead, limited to its own hostnames: a leaked password then exposes only
+that router's names, one router can be locked out without touching the
+others, and every update in the log names the router (`user=office`).
+
+Put the clients in a TOML file and point `CLIENTS_FILE` to it:
+
+```toml
+# clients.toml
+[clients.home]
+password_hash = "$2a$12$…"
+hostnames = ["home.example.com"]
+
+[clients.office]
+password_hash = "$2a$12$…"
+hostnames = ["office.example.com", "*.lab.example.com"]
+```
+
+- The table name (`home`, `office`) is the username the router logs in with.
+- `password_hash` is a bcrypt hash, never the password itself. Create it with
+  `homeddns hash-password` (it asks for the password without showing it), e.g.
+  `docker run --rm -it ghcr.io/treestack/homeddns hash-password`.
+- `hostnames` follow the same rules as `ALLOWED_HOSTNAMES`; a client always
+  needs at least one.
+- Typos such as `hostname` instead of `hostnames` stop the server at startup
+  with an error naming the client.
+
+`AUTH_USERNAME` and `AUTH_PASSWORD` keep working next to the file, limited by
+`ALLOWED_HOSTNAMES`; leave them unset to use only the file. Every client name
+must be unique.
+
+**Docker:** mount the file, e.g. `-v ./clients.toml:/clients.toml:ro -e
+CLIENTS_FILE=/clients.toml` (it must be readable by UID 65532).
+**Kubernetes:** keep it in a Secret, mount it as a file and set
+`CLIENTS_FILE` to its path:
+
+```sh
+kubectl -n homeddns create secret generic homeddns-clients --from-file=clients.toml
+```
+
+```yaml
+# in the Deployment's pod spec
+volumes:
+  - name: clients
+    secret: { secretName: homeddns-clients }
+# in the container
+volumeMounts:
+  - { name: clients, mountPath: /etc/homeddns, readOnly: true }
+env:
+  - { name: CLIENTS_FILE, value: /etc/homeddns/clients.toml }
+```
+
+**Home Assistant:** use the add-on's **Clients** list instead (name,
+password, hostnames); see its Documentation tab.
+
 ## Reaching HomeDDNS
 
 The router must be able to reach HomeDDNS. There are two ways:
@@ -408,7 +466,7 @@ curl -u dyndns:password "https://dyndns.example.com/home.example.com"
 | `good <addresses>` | 200 | at least one record changed |
 | `nochg <addresses>` | 200 | records already had these addresses |
 | `notfqdn` | 200 | hostname missing or invalid |
-| `nohost` | 403 | hostname not in `ALLOWED_HOSTNAMES` |
+| `nohost` | 403 | hostname not among the client's hostnames |
 | `911` | 200 | invalid or non-public address, or DNS provider error (then with addresses) |
 | — | 401 | missing or wrong credentials |
 | — | 429 | 10 failed logins from this client within 15 minutes; `Retry-After: 900` |
@@ -426,6 +484,7 @@ homeddns server [--port N]                # run the DynDNS server
 homeddns update <hostname> [--type A|AAAA] # set a record to this machine's public address
 homeddns version                          # print the version
 homeddns --list-providers                 # list the providers in this build
+homeddns hash-password                    # bcrypt hash for CLIENTS_FILE (reads the password from stdin)
 homeddns --help                           # show the commands and options
 homeddns help update                      # show help for one command (also: update --help)
 ```
@@ -443,11 +502,12 @@ listed under [Provider setup](#provider-setup).
 
 | Setting | Default | Description |
 |---|---|---|
-| `AUTH_USERNAME` | required for `server` | Basic Auth username |
-| `AUTH_PASSWORD` | required for `server` | Basic Auth password (plain text) |
+| `AUTH_USERNAME` | — | Basic Auth username of one client (see [Several routers](#several-routers)) |
+| `AUTH_PASSWORD` | — | its password (plain text); the server needs this pair, `CLIENTS_FILE` or both |
+| `CLIENTS_FILE` | — | TOML file with further clients, each with its own password hash and hostnames |
 | `DNS_PROVIDER` | `netcup_ccp` | `netcup_ccp`, `aws_route53` (alias `route53`) or `cloudflare` |
 | `DOMAIN` | — | zone for hostnames within it; otherwise the zone comes from the Public Suffix List. Required for `update` |
-| `ALLOWED_HOSTNAMES` | all | comma-separated hostnames; `*.suffix` allows every name below `suffix` |
+| `ALLOWED_HOSTNAMES` | all | hostnames the `AUTH_USERNAME` client may update, comma-separated; `*.suffix` allows every name below `suffix` |
 | `DNS_TTL` | `60` | record TTL in seconds (positive) |
 | `TRUSTED_PROXIES` | — | comma-separated CIDRs/addresses whose `X-Forwarded-For` is trusted |
 | `ALLOW_PRIVATE_IPS` | `false` | accept non-public addresses |
@@ -477,6 +537,8 @@ option. `LOG_LEVEL=debug` includes additional diagnostics.
 
 - **Always set `ALLOWED_HOSTNAMES`.** Without it, anyone with the password
   can point any name in your zones anywhere.
+- **One login per router** ([Several routers](#several-routers)): a leaked
+  password then only exposes that router's own hostnames.
 - **Use a long random password** and HTTPS whenever updates cross the
   internet. After 10 failed logins within 15 minutes, a client is blocked
   for 15 minutes.
@@ -518,7 +580,7 @@ Look at the log first (`docker logs homeddns`, the add-on's Log tab,
 |---|---|
 | `401` | Username or password wrong. Check for spaces or quotes copied into the router. |
 | `429` | Too many failed logins from this address; wait 15 minutes after fixing the password. |
-| `nohost` | The hostname is not in `ALLOWED_HOSTNAMES`; add it or a `*.` pattern. |
+| `nohost` | The hostname is not among the client's hostnames (`ALLOWED_HOSTNAMES`, or `hostnames` in `CLIENTS_FILE`); add it or a `*.` pattern. The log line names the client (`user=…`). |
 | `notfqdn` | The hostname is missing, or the router did not replace its placeholder (check the update URL). |
 | `911`, log says the address is not public | HomeDDNS got a private or CGNAT address: the router reaches it inside the LAN without sending `myip`, or the connection has no public IPv4 (see [Reaching HomeDDNS](#reaching-homeddns)). |
 | `911`, log shows a provider error | Wrong credentials, or the zone is not found: check `DOMAIN`, the Route53 zone ID or IAM policy (`AccessDenied` names the missing action), the Cloudflare token's permissions and zone ID, or that the zone is managed at netcup. |
