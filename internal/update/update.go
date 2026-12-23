@@ -43,6 +43,10 @@ type Input struct {
 	// address is given; ClientErr is set if it could not be resolved.
 	Client    netip.Addr
 	ClientErr error
+	// User names the authenticated client for the log; Allowlist holds its
+	// hostnames, where an empty list allows every hostname.
+	User      string
+	Allowlist hostname.Allowlist
 }
 
 // Result is the outcome of an update.
@@ -67,7 +71,6 @@ type Service struct {
 	Provider           provider.Provider
 	Domain             string
 	TTL                int
-	Allowlist          hostname.Allowlist
 	AllowPrivateIPs    bool
 	CleanupStaleRecord bool
 	// Timeout limits the provider calls of one update; 0 means DefaultTimeout.
@@ -76,23 +79,27 @@ type Service struct {
 
 // Apply runs one update: hostname, allowlist, zone, addresses, records.
 func (s *Service) Apply(ctx context.Context, in Input) Result {
+	log := slog.Default()
+	if in.User != "" {
+		log = log.With("user", in.User)
+	}
 	name := hostname.Normalize(in.Hostname)
 	if err := hostname.Validate(name); err != nil {
-		slog.Warn("invalid hostname", "hostname", in.Hostname, "reason", err.Error())
+		log.Warn("invalid hostname", "hostname", in.Hostname, "reason", err.Error())
 		return Result{Status: NotFQDN}
 	}
-	if !s.Allowlist.Allows(name) {
-		slog.Warn("hostname not allowed", "hostname", name)
+	if !in.Allowlist.Allows(name) {
+		log.Warn("hostname not allowed", "hostname", name)
 		return Result{Status: NoHost}
 	}
 	zone, err := hostname.Zone(name, s.Domain)
 	if err != nil {
-		slog.Warn("no zone for hostname", "hostname", name, "reason", err.Error())
+		log.Warn("no zone for hostname", "hostname", name, "reason", err.Error())
 		return Result{Status: NotFQDN}
 	}
 	addresses, err := SelectAddresses(in, s.AllowPrivateIPs)
 	if err != nil {
-		slog.Warn("address rejected", "hostname", name, "reason", err.Error())
+		log.Warn("address rejected", "hostname", name, "reason", err.Error())
 		return Result{Status: Failure}
 	}
 
@@ -112,9 +119,9 @@ func (s *Service) Apply(ctx context.Context, in Input) Result {
 			attrs := []any{"hostname", name, "type", record.Type, "address", record.Value, "error", err.Error()}
 			if len(changed) > 0 {
 				attrs = append(attrs, "changed", strings.Join(changed, ","))
-				slog.Error("partial update: record failed after others were changed", attrs...)
+				log.Error("partial update: record failed after others were changed", attrs...)
 			} else {
-				slog.Error("update failed", attrs...)
+				log.Error("update failed", attrs...)
 			}
 			return Result{Status: Failure, Addresses: addresses}
 		}
@@ -125,36 +132,36 @@ func (s *Service) Apply(ctx context.Context, in Input) Result {
 	}
 
 	if result.Status == Good {
-		slog.Info("updated", "hostname", name, "addresses", result.AddressList())
+		log.Info("updated", "hostname", name, "addresses", result.AddressList())
 	} else {
-		slog.Info("no change needed", "hostname", name, "addresses", result.AddressList())
+		log.Info("no change needed", "hostname", name, "addresses", result.AddressList())
 	}
 
 	if s.CleanupStaleRecord && len(addresses) == 1 {
-		s.cleanup(ctx, zone, name, otherType(RecordType(addresses[0])))
+		s.cleanup(ctx, log, zone, name, otherType(RecordType(addresses[0])))
 	}
 	return result
 }
 
 // cleanup deletes the record of the other address family if it exists.
 // Failures are only logged.
-func (s *Service) cleanup(ctx context.Context, zone, name, staleType string) {
+func (s *Service) cleanup(ctx context.Context, log *slog.Logger, zone, name, staleType string) {
 	stale, err := s.Provider.Get(ctx, zone, name, staleType)
 	if errors.Is(err, provider.ErrNotFound) {
 		return
 	}
 	if err != nil {
-		slog.Warn("cannot check for stale record", "hostname", name, "type", staleType, "error", err.Error())
+		log.Warn("cannot check for stale record", "hostname", name, "type", staleType, "error", err.Error())
 		return
 	}
 	err = s.Provider.Delete(ctx, zone, stale)
 	switch {
 	case errors.Is(err, provider.ErrNotFound):
-		slog.Info("stale record changed meanwhile, not deleted", "hostname", name, "type", staleType)
+		log.Info("stale record changed meanwhile, not deleted", "hostname", name, "type", staleType)
 	case err != nil:
-		slog.Warn("cannot delete stale record", "hostname", name, "type", staleType, "error", err.Error())
+		log.Warn("cannot delete stale record", "hostname", name, "type", staleType, "error", err.Error())
 	default:
-		slog.Info("deleted stale record", "hostname", name, "type", staleType, "address", stale.Value)
+		log.Info("deleted stale record", "hostname", name, "type", staleType, "address", stale.Value)
 	}
 }
 

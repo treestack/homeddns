@@ -16,6 +16,7 @@ import (
 
 	"github.com/treestack/homeddns/internal/auth"
 	"github.com/treestack/homeddns/internal/clientip"
+	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/update"
 )
 
@@ -36,8 +37,12 @@ type Config struct {
 	CertFile string
 	KeyFile  string
 
+	// Username, Password and Allowlist form the AUTH_USERNAME client, if
+	// Username is set; Clients are the others.
 	Username       string
 	Password       string
+	Allowlist      hostname.Allowlist
+	Clients        []auth.Client
 	TrustedProxies []netip.Prefix
 
 	// Service applies updates; its Provider is closed when Run returns.
@@ -51,10 +56,12 @@ func Handler(config Config) http.Handler {
 	limiter := auth.NewLimiter(time.Now)
 	protect := func(h http.Handler) http.Handler {
 		return auth.Middleware(auth.Config{
-			Username: config.Username,
-			Password: config.Password,
-			Resolver: resolver,
-			Limiter:  limiter,
+			Username:  config.Username,
+			Password:  config.Password,
+			Allowlist: config.Allowlist,
+			Clients:   config.Clients,
+			Resolver:  resolver,
+			Limiter:   limiter,
 		}, h)
 	}
 
@@ -87,6 +94,9 @@ func updateHandler(service *update.Service, resolver clientip.Resolver, standard
 			in.Hostname = strings.TrimPrefix(r.URL.Path, "/")
 		}
 		in.Client, in.ClientErr = resolver.Resolve(r)
+		if client, ok := auth.ClientFrom(r.Context()); ok {
+			in.User, in.Allowlist = client.Name, client.Allowlist
+		}
 
 		result := service.Apply(r.Context(), in)
 		writeResult(w, result, standard)
@@ -119,8 +129,8 @@ func Run(ctx context.Context, config Config) error {
 		}
 	}()
 
-	if len(config.Service.Allowlist) == 0 {
-		slog.Warn("ALLOWED_HOSTNAMES is not set: authenticated clients can update any hostname the provider manages")
+	if config.Username != "" && len(config.Allowlist) == 0 {
+		slog.Warn("ALLOWED_HOSTNAMES is not set: client "+config.Username+" can update any hostname the provider manages", "user", config.Username)
 	}
 
 	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", config.Port))

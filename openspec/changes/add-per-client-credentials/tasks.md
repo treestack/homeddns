@@ -9,7 +9,7 @@
 
 ## 2. Allowlist and logging
 
-- [ ] 2.1 Authenticated client in the request context; the update service checks that client's allowlist and names it in every outcome log line; tests including another client's hostname (`nohost`)
+- [x] 2.1 Authenticated client in the request context; the update service checks that client's allowlist and names it in every outcome log line; tests including another client's hostname (`nohost`)
 - [x] 2.2 Required-credentials rule: at least one client from any source; tests for clients-only and half-configured `AUTH_*`
 
 ## 3. Command line, add-on and docs

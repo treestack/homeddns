@@ -122,7 +122,7 @@ func TestServerPassesSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := h.served.Service
-	if s.Domain != "example.com" || s.TTL != 120 || len(s.Allowlist) != 1 || !s.AllowPrivateIPs || !s.CleanupStaleRecord ||
+	if s.Domain != "example.com" || s.TTL != 120 || len(h.served.Allowlist) != 1 || !s.AllowPrivateIPs || !s.CleanupStaleRecord ||
 		len(h.served.TrustedProxies) != 1 || h.served.Username != "u" || h.served.Password != "p" {
 		t.Fatalf("settings not passed: %+v %+v", h.served, s)
 	}

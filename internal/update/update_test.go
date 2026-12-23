@@ -100,8 +100,10 @@ func TestApplyStatuses(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			captureLogs(t)
 			fake := providertest.NewFake(test.existing...)
-			service := &Service{Provider: fake, TTL: 60, Allowlist: hostname.ParseAllowlist(test.allow)}
-			result := service.Apply(context.Background(), test.in)
+			service := &Service{Provider: fake, TTL: 60}
+			in := test.in
+			in.Allowlist = hostname.ParseAllowlist(test.allow)
+			result := service.Apply(context.Background(), in)
 			if result.Status != test.want || result.AddressList() != test.wantAddrs {
 				t.Fatalf("result = %s %q, want %s %q", result.Status, result.AddressList(), test.want, test.wantAddrs)
 			}

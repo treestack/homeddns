@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -21,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/treestack/homeddns/internal/auth"
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/logging"
@@ -40,11 +42,11 @@ func testConfig(fake *providertest.Fake, allow string) Config {
 	return Config{
 		Username:       "dyndns",
 		Password:       "pw",
+		Allowlist:      hostname.ParseAllowlist(allow),
 		TrustedProxies: proxies,
 		Service: &update.Service{
-			Provider:  fake,
-			TTL:       60,
-			Allowlist: hostname.ParseAllowlist(allow),
+			Provider: fake,
+			TTL:      60,
 		},
 	}
 }
@@ -306,5 +308,44 @@ func writeSelfSigned(t *testing.T) (certFile, keyFile string) {
 func TestWriteTimeoutExceedsProviderTimeout(t *testing.T) {
 	if WriteTimeout <= update.DefaultTimeout {
 		t.Fatalf("WriteTimeout %v must exceed the provider timeout %v", WriteTimeout, update.DefaultTimeout)
+	}
+}
+
+func TestClientsHaveTheirOwnHostnames(t *testing.T) {
+	var logs bytes.Buffer
+	logging.Init(&logs)
+	t.Cleanup(func() { logging.Init(os.Stderr) })
+
+	fake := providertest.NewFake()
+	cfg := testConfig(fake, "home.example.com")
+	cfg.Clients = []auth.Client{auth.PlainClient("office", "office-pw", hostname.ParseAllowlist("office.example.com"))}
+	handler := Handler(cfg)
+
+	request := func(user, password, name string) response {
+		req := httptest.NewRequest("GET", "/nic/update?hostname="+name+"&myip=198.51.0.10", nil)
+		req.RemoteAddr = "198.51.0.99:4711"
+		req.SetBasicAuth(user, password)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return response{rec.Code, rec.Body.String(), rec.Header()}
+	}
+
+	if got := request("office", "office-pw", "office.example.com"); got.code != 200 || got.body != "good 198.51.0.10\n" {
+		t.Fatalf("office own hostname: %d %q", got.code, got.body)
+	}
+	if got := request("office", "office-pw", "home.example.com"); got.code != 403 || got.body != "nohost\n" {
+		t.Fatalf("office foreign hostname: %d %q", got.code, got.body)
+	}
+	if got := request("dyndns", "pw", "office.example.com"); got.code != 403 {
+		t.Fatalf("AUTH_USERNAME client foreign hostname: %d %q", got.code, got.body)
+	}
+	if got := request("dyndns", "pw", "home.example.com"); got.code != 200 {
+		t.Fatalf("AUTH_USERNAME client own hostname: %d %q", got.code, got.body)
+	}
+	out := logs.String()
+	if !strings.Contains(out, `msg=updated user=office hostname=office.example.com`) ||
+		!strings.Contains(out, `msg="hostname not allowed" user=office hostname=home.example.com`) ||
+		!strings.Contains(out, `msg=updated user=dyndns hostname=home.example.com`) {
+		t.Fatalf("log lines do not name the client:\n%s", out)
 	}
 }
