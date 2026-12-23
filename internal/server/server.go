@@ -1,6 +1,6 @@
 // Package server exposes the update use case over HTTP: the dyndns2 and
-// path-style update endpoints, the health endpoint, and the server
-// lifecycle.
+// path-style update endpoints, the status page, the health endpoint, and
+// the server lifecycle.
 package server
 
 import (
@@ -63,6 +63,7 @@ func Handler(config Config) http.Handler {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "OK")
 	})
+	mux.Handle("/status", protect(statusHandler(config.Service.Status, time.Now)))
 	standard := protect(updateHandler(config.Service, resolver, true))
 	mux.Handle("/nic/update", standard)
 	mux.Handle("/nic/update/", standard) // trailing slash, as some routers send it

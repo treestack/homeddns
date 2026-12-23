@@ -15,6 +15,7 @@ import (
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/provider"
+	"github.com/treestack/homeddns/internal/status"
 )
 
 // Status is a dyndns2 response word.
@@ -72,6 +73,8 @@ type Service struct {
 	CleanupStaleRecord bool
 	// Timeout limits the provider calls of one update; 0 means DefaultTimeout.
 	Timeout time.Duration
+	// Status, if set, records every update that reaches the provider.
+	Status *status.Store
 }
 
 // Apply runs one update: hostname, allowlist, zone, addresses, records.
@@ -116,6 +119,7 @@ func (s *Service) Apply(ctx context.Context, in Input) Result {
 			} else {
 				slog.Error("update failed", attrs...)
 			}
+			s.record(name, Failure, addresses)
 			return Result{Status: Failure, Addresses: addresses}
 		}
 		if recordChanged {
@@ -129,11 +133,18 @@ func (s *Service) Apply(ctx context.Context, in Input) Result {
 	} else {
 		slog.Info("no change needed", "hostname", name, "addresses", result.AddressList())
 	}
+	s.record(name, result.Status, addresses)
 
 	if s.CleanupStaleRecord && len(addresses) == 1 {
 		s.cleanup(ctx, zone, name, otherType(RecordType(addresses[0])))
 	}
 	return result
+}
+
+func (s *Service) record(name string, result Status, addresses []netip.Addr) {
+	if s.Status != nil {
+		s.Status.Record(name, string(result), addresses)
+	}
 }
 
 // cleanup deletes the record of the other address family if it exists.

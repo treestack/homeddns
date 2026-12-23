@@ -14,6 +14,7 @@ import (
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
 	"github.com/treestack/homeddns/internal/provider/providertest"
+	"github.com/treestack/homeddns/internal/status"
 )
 
 func captureLogs(t *testing.T) *bytes.Buffer {
@@ -286,5 +287,35 @@ func TestCleanupConcurrentChange(t *testing.T) {
 	}
 	if a, ok := fake.Record(name, "A"); !ok || a.Value != "198.51.0.20" {
 		t.Fatalf("concurrently changed record was deleted: %+v %v", a, ok)
+	}
+}
+
+func TestApplyRecordsStatus(t *testing.T) {
+	captureLogs(t)
+	fake := providertest.NewFake()
+	store := status.New(nil)
+	service := &Service{Provider: fake, TTL: 60, Allowlist: hostname.ParseAllowlist("home.example.com"), Status: store}
+	ctx := context.Background()
+
+	// Rejected before the provider: not recorded.
+	service.Apply(ctx, Input{Hostname: "other.example.com", MyIP: "198.51.0.10"})
+	service.Apply(ctx, Input{Hostname: "not a host", MyIP: "198.51.0.10"})
+	service.Apply(ctx, Input{Hostname: "home.example.com", MyIP: "10.0.0.1"})
+	if entries := store.Entries(); len(entries) != 0 {
+		t.Fatalf("rejected requests recorded: %+v", entries)
+	}
+
+	service.Apply(ctx, Input{Hostname: "HOME.example.com", MyIP: "198.51.0.10"})
+	entries := store.Entries()
+	if len(entries) != 1 || entries[0].Hostname != "home.example.com" || entries[0].Status != "good" ||
+		len(entries[0].Addresses) != 1 || entries[0].Addresses[0].String() != "198.51.0.10" {
+		t.Fatalf("good not recorded: %+v", entries)
+	}
+
+	fake.Hook = func(context.Context, string, provider.Record) error { return errors.New("api down") }
+	service.Apply(ctx, Input{Hostname: "home.example.com", MyIP: "198.51.0.11"})
+	entries = store.Entries()
+	if entries[0].Status != "911" || entries[0].Addresses[0].String() != "198.51.0.10" {
+		t.Fatalf("failure not recorded as expected: %+v", entries)
 	}
 }

@@ -22,6 +22,7 @@ import (
 	_ "github.com/treestack/homeddns/internal/provider/netcup"     // registers netcup_ccp
 	_ "github.com/treestack/homeddns/internal/provider/route53"    // registers aws_route53
 	"github.com/treestack/homeddns/internal/server"
+	"github.com/treestack/homeddns/internal/status"
 	"github.com/treestack/homeddns/internal/update"
 )
 
@@ -263,6 +264,7 @@ func runServer(e env, args []string) error {
 			Allowlist:          cfg.AllowedHostnames,
 			AllowPrivateIPs:    cfg.AllowPrivateIPs,
 			CleanupStaleRecord: cfg.CleanupStaleRecord,
+			Status:             status.New(nil),
 		},
 	})
 }

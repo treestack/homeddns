@@ -7,7 +7,7 @@ Protects the update endpoints with HTTP Basic Authentication and slows down pass
 ## Requirements
 
 ### Requirement: Basic authentication on update endpoints
-Every request to an update endpoint SHALL carry HTTP Basic credentials equal to `AUTH_USERNAME` and `AUTH_PASSWORD`. Missing, malformed or wrong credentials SHALL be answered with HTTP 401 and the header `WWW-Authenticate: Basic realm="DynDNS"`, without contacting the provider.
+Every request to an update endpoint or to `/status` SHALL carry HTTP Basic credentials equal to `AUTH_USERNAME` and `AUTH_PASSWORD`. Missing, malformed or wrong credentials SHALL be answered with HTTP 401 and the header `WWW-Authenticate: Basic realm="DynDNS"`, without contacting the provider.
 
 #### Scenario: Correct credentials
 - **WHEN** a request carries the configured username and password
@@ -24,6 +24,10 @@ Every request to an update endpoint SHALL carry HTTP Basic credentials equal to 
 #### Scenario: Health endpoint
 - **WHEN** a request to `/health` carries no credentials
 - **THEN** the response is HTTP 200
+
+#### Scenario: Status page without credentials
+- **WHEN** a request to `/status` carries no credentials
+- **THEN** the response is HTTP 401 with the `WWW-Authenticate` header
 
 ### Requirement: Plain-text password
 `AUTH_PASSWORD` SHALL be compared as plain text; no hash formats SHALL be interpreted.
