@@ -15,7 +15,7 @@
 ## 3. Command line, add-on and docs
 
 - [x] 3.1 `homeddns hash-password` (no echo on a terminal, cost 12, no settings read); tests
-- [ ] 3.2 Add-on: `clients` list schema, `auth_username`/`auth_password` optional, translations, DOCS.md
+- [x] 3.2 Add-on: `clients` list schema, `auth_username`/`auth_password` optional, translations, DOCS.md
 - [ ] 3.3 README: clients section (TOML example, `hash-password`, Kubernetes Secret mount, add-on), settings table, security section
 
 ## 4. Verification

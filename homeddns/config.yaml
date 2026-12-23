@@ -14,8 +14,9 @@ ports:
 map:
   - type: ssl
 options:
-  auth_username: dyndns
+  auth_username: null
   auth_password: null
+  clients: []
   dns_provider: netcup_ccp
   dns_ttl: 60
   allow_private_ips: false
@@ -26,8 +27,12 @@ options:
   log_level: info
   log_format: auto
 schema:
-  auth_username: str
-  auth_password: password
+  auth_username: str?
+  auth_password: password?
+  clients:
+    - name: str
+      password: password
+      hostnames: str
   dns_provider: list(netcup_ccp|aws_route53|cloudflare)
   domain: str?
   allowed_hostnames: str?

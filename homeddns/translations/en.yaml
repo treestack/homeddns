@@ -1,10 +1,18 @@
 configuration:
   auth_username:
     name: Username
-    description: Username routers use for HTTP Basic Auth.
+    description: >-
+      Username a router uses for HTTP Basic Auth, e.g. dyndns. Leave empty if
+      you only use Clients.
   auth_password:
     name: Password
-    description: Password routers use for HTTP Basic Auth.
+    description: Password for that username.
+  clients:
+    name: Clients
+    description: >-
+      Further routers, each with its own name (the username it logs in with),
+      password and comma-separated hostnames it may update. A router can then
+      only change its own hostnames.
   dns_provider:
     name: DNS provider
     description: Where your domain's DNS records are hosted.
@@ -16,8 +24,9 @@ configuration:
   allowed_hostnames:
     name: Allowed hostnames
     description: >-
-      Comma-separated hostnames clients may update, e.g. home.example.com.
-      "*.example.com" allows every name below example.com. Empty allows all.
+      Comma-separated hostnames the Username above may update, e.g.
+      home.example.com. "*.example.com" allows every name below example.com.
+      Empty allows all. Clients have their own hostnames.
   dns_ttl:
     name: Record TTL
     description: Time to live of the records in seconds.

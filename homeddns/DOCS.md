@@ -6,7 +6,8 @@ Route53 or Cloudflare.
 
 ## Setup
 
-1. Set a **username** and **password**. Routers log in with them.
+1. Set a **username** and **password**. Routers log in with them. For
+   several routers, see [Several routers](#several-routers) below.
 2. Choose your **DNS provider** and enter its credentials:
    - **netcup**: customer number, API key and API password from the CCP
      (Stammdaten → API).
@@ -24,6 +25,17 @@ Route53 or Cloudflare.
 Routers must reach the add-on on port 8053 (change the host port under
 Network). From the internet, forward a port or use a reverse proxy; behind a
 proxy, set **Trusted proxies** to its address.
+
+## Several routers
+
+Give every router its own login under **Clients**: a name (the username the
+router logs in with), a password and the hostnames it may update, separated
+by commas (`*.lab.example.com` allows every name below `lab.example.com`).
+A router can then change only its own hostnames, a leaked password exposes
+only those, and the log names the router (`user=office`) with every update.
+
+You can keep **Username** and **Password** for one router, limited by
+**Allowed hostnames**, or leave both empty and use only **Clients**.
 
 ## HTTPS
 
