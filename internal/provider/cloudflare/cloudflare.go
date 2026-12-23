@@ -46,7 +46,7 @@ func init() {
 func fromSettings(settings provider.Settings) (*Client, error) {
 	token := strings.TrimSpace(settings("CLOUDFLARE_API_TOKEN"))
 	if token == "" {
-		return nil, errors.New("cloudflare: CLOUDFLARE_API_TOKEN is not set")
+		return nil, errors.New("CLOUDFLARE_API_TOKEN is not set")
 	}
 	return newClient(baseURL, token, settings("CLOUDFLARE_ZONE_ID"), &http.Client{Timeout: 30 * time.Second}), nil
 }

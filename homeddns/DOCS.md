@@ -1,8 +1,8 @@
 # HomeDDNS
 
 HomeDDNS lets your routers keep DNS records of your own domain up to date,
-like a DynDNS service, but at your DNS provider: netcup (CCP API) or AWS
-Route53.
+like a DynDNS service, but at your DNS provider: netcup (CCP API), AWS
+Route53 or Cloudflare.
 
 ## Setup
 
@@ -13,6 +13,9 @@ Route53.
    - **AWS Route53**: an access key of an IAM user that may change your
      hosted zone. With **Route53 hosted zone ID** set, the user needs no
      permission to list zones.
+   - **Cloudflare**: an API token (My Profile → API Tokens) with the
+     permission Zone → DNS → Edit for your zone. With **Cloudflare zone ID**
+     set, the token needs nothing else; otherwise add Zone → Zone → Read.
 3. Set **Domain** to your zone (e.g. `example.com`) and **Allowed hostnames**
    to the names routers may update (e.g. `home.example.com`). Without an
    allowlist, anyone with the password can change any name in your zones.

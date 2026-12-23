@@ -122,7 +122,7 @@ dockers_v2:
     labels:
       io.hass.type: addon
       io.hass.name: HomeDDNS
-      io.hass.description: Self-hosted DynDNS server for netcup and AWS Route53
+      io.hass.description: Self-hosted DynDNS server for netcup, AWS Route53 and Cloudflare
       io.hass.url: https://github.com/treestack/homeddns
       io.hass.version: "{{ .Version }}"
       org.opencontainers.image.title: HomeDDNS Home Assistant add-on

@@ -9,9 +9,9 @@
 
 ## 2. Integration and docs
 
-- [ ] 2.1 Add-on: `cloudflare` in `dns_provider`, options `cloudflare_api_token` (password) and `cloudflare_zone_id`, translations
-- [ ] 2.2 README: Cloudflare provider setup (token permissions), settings, mention in the intro; update `TestBuildIncludesAllProviders`
+- [x] 2.1 Add-on: `cloudflare` in `dns_provider`, options `cloudflare_api_token` (password) and `cloudflare_zone_id`, translations
+- [x] 2.2 README: Cloudflare provider setup (token permissions), settings, mention in the intro; update `TestBuildIncludesAllProviders`
 
 ## 3. Verification
 
-- [ ] 3.1 Run `mise run fmt:check`, `go vet ./...` (also `-tags live`), `mise run test`, `mise run test:race`, `mise run lint:actions` and `openspec validate add-cloudflare-provider --strict`; verify all pass
+- [x] 3.1 Run `mise run fmt:check`, `go vet ./...` (also `-tags live`), `mise run test`, `mise run test:race`, `mise run lint:actions` and `openspec validate add-cloudflare-provider --strict`; verify all pass
