@@ -319,7 +319,7 @@ func TestStatusPage(t *testing.T) {
 	const client = "198.51.0.99:4711"
 
 	empty := call(handler, "GET", "/status", client, true)
-	if empty.code != 200 || !strings.Contains(empty.body, "No updates received yet") {
+	if empty.code != 200 || !strings.Contains(empty.body, "Waiting for the") {
 		t.Fatalf("empty page: %d %q", empty.code, empty.body)
 	}
 
@@ -329,7 +329,7 @@ func TestStatusPage(t *testing.T) {
 	if got.code != 200 {
 		t.Fatalf("status = %d", got.code)
 	}
-	for _, want := range []string{"home.example.com", "198.51.0.10", "2a01:4f8::10", "Changed", "just now"} {
+	for _, want := range []string{"home.example.com", "198.51.0.10", "2a01:4f8::10", "IPv4", "Updated", "just now"} {
 		if !strings.Contains(got.body, want) {
 			t.Errorf("page lacks %q", want)
 		}

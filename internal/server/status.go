@@ -19,9 +19,12 @@ var statusHTML string
 var statusPage = template.Must(template.New("status").Parse(statusHTML))
 
 type statusView struct {
-	Started    time.Time
-	StartedAgo string
-	Entries    []statusRow
+	Started   time.Time
+	Uptime    string
+	Mood      string // body class: "", "failing" or "empty"
+	Failing   int
+	LatestAgo string
+	Entries   []statusRow
 }
 
 type statusRow struct {
@@ -34,10 +37,10 @@ type statusRow struct {
 	ChangedAgo   string
 }
 
-type statusAddress struct{ Type, Value string }
+type statusAddress struct{ Family, Value string }
 
 var statusBadges = map[string][2]string{
-	status.Good:     {"Changed", "good"},
+	status.Good:     {"Updated", "good"},
 	status.NoChange: {"Up to date", "nochg"},
 	status.Failure:  {"Failed", "fail"},
 }
@@ -57,8 +60,15 @@ func statusHandler(store *status.Store, now func() time.Time) http.Handler {
 			view.Started = store.Started()
 			entries = store.Entries()
 		}
-		view.StartedAgo = ago(current, view.Started)
+		view.Uptime = duration(current.Sub(view.Started))
+		var latest time.Time
 		for _, e := range entries {
+			if e.Seen.After(latest) {
+				latest = e.Seen
+			}
+			if e.Status == status.Failure {
+				view.Failing++
+			}
 			badge := statusBadges[e.Status]
 			row := statusRow{
 				Hostname: e.Hostname, Label: badge[0], Class: badge[1],
@@ -66,9 +76,20 @@ func statusHandler(store *status.Store, now func() time.Time) http.Handler {
 				Changed: e.Changed.UTC(), ChangedAgo: ago(current, e.Changed),
 			}
 			for _, addr := range e.Addresses {
-				row.Addresses = append(row.Addresses, statusAddress{update.RecordType(addr), addr.String()})
+				family := "IPv6"
+				if update.RecordType(addr) == "A" {
+					family = "IPv4"
+				}
+				row.Addresses = append(row.Addresses, statusAddress{family, addr.String()})
 			}
 			view.Entries = append(view.Entries, row)
+		}
+		view.LatestAgo = ago(current, latest)
+		switch {
+		case len(entries) == 0:
+			view.Mood = "empty"
+		case view.Failing > 0:
+			view.Mood = "failing"
 		}
 		view.Started = view.Started.UTC()
 
@@ -92,14 +113,22 @@ func statusHandler(store *status.Store, now func() time.Time) http.Handler {
 // "3 h ago" or "2 d ago".
 func ago(now, then time.Time) string {
 	d := now.Sub(then)
+	if d < time.Minute {
+		return "just now"
+	}
+	return duration(d) + " ago"
+}
+
+// duration formats d coarsely as "<1 min", "5 min", "3 h" or "2 d".
+func duration(d time.Duration) string {
 	switch {
 	case d < time.Minute:
-		return "just now"
+		return "<1 min"
 	case d < time.Hour:
-		return fmt.Sprintf("%d min ago", int(d/time.Minute))
+		return fmt.Sprintf("%d min", int(d/time.Minute))
 	case d < 48*time.Hour:
-		return fmt.Sprintf("%d h ago", int(d/time.Hour))
+		return fmt.Sprintf("%d h", int(d/time.Hour))
 	default:
-		return fmt.Sprintf("%d d ago", int(d/(24*time.Hour)))
+		return fmt.Sprintf("%d d", int(d/(24*time.Hour)))
 	}
 }
