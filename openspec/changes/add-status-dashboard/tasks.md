@@ -7,8 +7,8 @@
 
 ## 2. Page
 
-- [ ] 2.1 Serve `GET /status` behind Basic auth with an embedded `html/template` page and security headers; verify with server tests for content, empty state, 401, 405 and headers
-- [ ] 2.2 Wire the store in `main.go`; document the page in the README
+- [x] 2.1 Serve `GET /status` behind Basic auth with an embedded `html/template` page and security headers; verify with server tests for content, empty state, 401, 405 and headers
+- [x] 2.2 Wire the store in `main.go`; document the page in the README
 
 ## 3. Verification
 

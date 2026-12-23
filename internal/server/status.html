@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="60">
+<meta name="color-scheme" content="light dark">
+<title>HomeDDNS</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --line: #e6e8ec;
+  --text: #16181d; --muted: #6b7280; --faint: #9aa0aa;
+  --good: #0f8a5f; --good-bg: #e3f5ec;
+  --same: #4b5563; --same-bg: #eef0f3;
+  --fail: #c0362c; --fail-bg: #fbe7e5;
+  --shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115; --card: #171a20; --line: #262a33;
+    --text: #e8eaee; --muted: #9aa1ad; --faint: #6b7280;
+    --good: #4ade9a; --good-bg: #12301f;
+    --same: #c3c8d1; --same-bg: #242832;
+    --fail: #ff7b70; --fail-bg: #3a1714;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 680px; margin: 0 auto; padding: 56px 16px 40px; }
+header { margin-bottom: 28px; }
+h1 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; margin: 0; }
+.sub { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+li {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px; box-shadow: var(--shadow);
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.host { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+.badge {
+  flex: none; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.good { color: var(--good); background: var(--good-bg); }
+.nochg { color: var(--same); background: var(--same-bg); }
+.fail { color: var(--fail); background: var(--fail-bg); }
+dl.ips { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 12px 0 0; }
+dl.ips dt { color: var(--faint); font-size: 12px; font-weight: 600; letter-spacing: .04em; padding-top: 2px; }
+dl.ips dd { margin: 0; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.times { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.times b { color: var(--text); font-weight: 500; }
+time { cursor: help; }
+.empty { text-align: center; color: var(--muted); padding: 48px 20px; border: 1px dashed var(--line); border-radius: 14px; }
+.empty p { margin: 0; }
+.empty p + p { color: var(--faint); font-size: 13px; margin-top: 6px; }
+footer { margin-top: 28px; color: var(--faint); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>HomeDDNS</h1>
+  <p class="sub">{{len .Entries}} {{if eq (len .Entries) 1}}hostname{{else}}hostnames{{end}} · started <time datetime="{{.Started.Format "2006-01-02T15:04:05Z07:00"}}" title="{{.Started.Format "2006-01-02 15:04:05 MST"}}">{{.StartedAgo}}</time></p>
+</header>
+{{if .Entries}}
+<ul>
+{{range .Entries}}
+  <li>
+    <div class="top">
+      <span class="host">{{.Hostname}}</span>
+      <span class="badge {{.Class}}">{{.Label}}</span>
+    </div>
+    {{if .Addresses}}
+    <dl class="ips">
+      {{range .Addresses}}<dt>{{.Type}}</dt><dd>{{.Value}}</dd>{{end}}
+    </dl>
+    {{end}}
+    <div class="times">
+      <span>Last update <b><time datetime="{{.Seen.Format "2006-01-02T15:04:05Z07:00"}}" title="{{.Seen.Format "2006-01-02 15:04:05 MST"}}">{{.SeenAgo}}</time></b></span>
+      <span>Last change <b>{{if .Changed.IsZero}}<span title="Not since the server started">—</span>{{else}}<time datetime="{{.Changed.Format "2006-01-02T15:04:05Z07:00"}}" title="{{.Changed.Format "2006-01-02 15:04:05 MST"}}">{{.ChangedAgo}}</time>{{end}}</b></span>
+    </div>
+  </li>
+{{end}}
+</ul>
+{{else}}
+<div class="empty">
+  <p>No updates received yet.</p>
+  <p>Entries appear here after your router's next update. History is kept in memory and starts empty after a restart.</p>
+</div>
+{{end}}
+<footer>Refreshes every minute</footer>
+</main>
+</body>
+</html>

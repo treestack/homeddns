@@ -401,6 +401,19 @@ curl -u dyndns:password "https://dyndns.example.com/home.example.com"
 - Wildcards work: `hostname=*.example.com` (or `/%2A.example.com`).
 - `GET /health` answers `OK` without authentication.
 
+### Status page
+
+Open `https://dyndns.example.com/status` in a browser and log in with the
+update credentials. It lists every hostname updated since the server
+started: its current addresses, whether the last update changed the
+records, was already up to date or failed, and when the hostname was last
+updated and last changed. The page refreshes every minute.
+
+The history is kept in memory only: after a restart the page is empty until
+each router sends its next update. Requests rejected before reaching the
+DNS provider (`nohost`, `notfqdn`, a non-public address) do not show up;
+look at the log for those.
+
 ### Responses
 
 | Response | HTTP | Meaning |
@@ -522,6 +535,7 @@ Look at the log first (`docker logs homeddns`, the add-on's Log tab,
 | `notfqdn` | The hostname is missing, or the router did not replace its placeholder (check the update URL). |
 | `911`, log says the address is not public | HomeDDNS got a private or CGNAT address: the router reaches it inside the LAN without sending `myip`, or the connection has no public IPv4 (see [Reaching HomeDDNS](#reaching-homeddns)). |
 | `911`, log shows a provider error | Wrong credentials, or the zone is not found: check `DOMAIN`, the Route53 zone ID or IAM policy (`AccessDenied` names the missing action), the Cloudflare token's permissions and zone ID, or that the zone is managed at netcup. |
+| A hostname is missing on `/status` | No update reached the DNS provider for it since the last restart, or it was rejected (see the log). |
 | Router reports success, but DNS shows the old address | Resolvers cache the old record until its TTL runs out; ask the provider's name server directly: `dig home.example.com @<name server>`. |
 | The server does not start | The log names the missing setting, e.g. `AUTH_PASSWORD` or the provider credentials. |
 

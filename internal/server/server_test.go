@@ -26,6 +26,7 @@ import (
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
 	"github.com/treestack/homeddns/internal/provider/providertest"
+	"github.com/treestack/homeddns/internal/status"
 	"github.com/treestack/homeddns/internal/update"
 )
 
@@ -306,5 +307,82 @@ func writeSelfSigned(t *testing.T) (certFile, keyFile string) {
 func TestWriteTimeoutExceedsProviderTimeout(t *testing.T) {
 	if WriteTimeout <= update.DefaultTimeout {
 		t.Fatalf("WriteTimeout %v must exceed the provider timeout %v", WriteTimeout, update.DefaultTimeout)
+	}
+}
+
+func TestStatusPage(t *testing.T) {
+	quietLogs(t)
+	fake := providertest.NewFake()
+	config := testConfig(fake, "")
+	config.Service.Status = status.New(nil)
+	handler := Handler(config)
+	const client = "198.51.0.99:4711"
+
+	empty := call(handler, "GET", "/status", client, true)
+	if empty.code != 200 || !strings.Contains(empty.body, "No updates received yet") {
+		t.Fatalf("empty page: %d %q", empty.code, empty.body)
+	}
+
+	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10&myipv6=2a01:4f8::10", client, true)
+	callsBefore := len(fake.Calls())
+	got := call(handler, "GET", "/status", client, true)
+	if got.code != 200 {
+		t.Fatalf("status = %d", got.code)
+	}
+	for _, want := range []string{"home.example.com", "198.51.0.10", "2a01:4f8::10", "Changed", "just now"} {
+		if !strings.Contains(got.body, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	if len(fake.Calls()) != callsBefore {
+		t.Error("status page called the provider")
+	}
+	if ct := got.header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q", ct)
+	}
+	if cc := got.header.Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("Cache-Control = %q", cc)
+	}
+	csp := got.header.Get("Content-Security-Policy")
+	for _, want := range []string{"default-src 'none'", "frame-ancestors 'none'"} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("CSP %q lacks %q", csp, want)
+		}
+	}
+	if strings.Contains(got.body, "<script") || strings.Contains(got.body, "http://") || strings.Contains(got.body, "https://") {
+		t.Error("page loads scripts or external resources")
+	}
+
+	if r := call(handler, "HEAD", "/status", client, true); r.code != 200 {
+		t.Errorf("HEAD = %d", r.code)
+	}
+	if r := call(handler, "POST", "/status", client, true); r.code != 405 {
+		t.Errorf("POST = %d, want 405", r.code)
+	}
+	r := call(handler, "GET", "/status", client, false)
+	if r.code != 401 || r.header.Get("WWW-Authenticate") == "" {
+		t.Errorf("without credentials = %d, WWW-Authenticate %q", r.code, r.header.Get("WWW-Authenticate"))
+	}
+}
+
+func TestStatusPageEscapesHostnames(t *testing.T) {
+	store := status.New(nil)
+	store.Record("<b>x</b>.example.com", status.Good, nil)
+	rec := httptest.NewRecorder()
+	statusHandler(store, time.Now).ServeHTTP(rec, httptest.NewRequest("GET", "/status", nil))
+	if strings.Contains(rec.Body.String(), "<b>x</b>") {
+		t.Fatal("hostname not escaped")
+	}
+}
+
+func TestAgo(t *testing.T) {
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	for d, want := range map[time.Duration]string{
+		10 * time.Second: "just now", 5 * time.Minute: "5 min ago",
+		3 * time.Hour: "3 h ago", 72 * time.Hour: "3 d ago",
+	} {
+		if got := ago(now, now.Add(-d)); got != want {
+			t.Errorf("ago(%v) = %q, want %q", d, got, want)
+		}
 	}
 }
