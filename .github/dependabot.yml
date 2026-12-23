@@ -1,0 +1,34 @@
+# Weekly pull requests for pinned dependencies. CI checks each one; Go and the
+# tools in mise.toml are updated by hand (the weekly CI run's vulnerability
+# scan reports when Go itself needs an update).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # skip releases younger than a week
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # skip releases younger than a week
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # skip releases younger than a week
+    groups:
+      aws-sdk:
+        patterns: ["github.com/aws/*"]
