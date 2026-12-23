@@ -6,7 +6,15 @@ Today `internal/auth` compares one username and password in constant time, and `
 
 ## Decisions
 
-**Clients file, line-based.** `name:hash:hostnames`, `#` comments and blank lines ignored. It is close to the htpasswd format admins know, needs no YAML library, and cannot hold plain passwords by mistake: the hash must be bcrypt (`$2a$`, `$2b$` or `$2y$`). Any malformed line fails startup with file name and line number. Hostnames follow the existing allowlist rules; an empty list is an error (a file client can never mean "all names").
+**Clients file in TOML.** One table per client:
+
+```toml
+[clients.home]
+password_hash = "$2a$12$…"
+hostnames = ["home.example.com"]
+```
+
+TOML over YAML: it is meant for configuration, has no implicit type conversion (YAML turns `no` into `false`) and no significant indentation. TOML itself rejects duplicate client names. Decoding is strict: unknown keys fail startup, so a typo like `hostname` is not silently ignored. Syntax errors name the file and line, other errors the client. `password_hash` must be bcrypt (`$2a$`, `$2b$` or `$2y$`), so the file cannot hold plain passwords by mistake. Hostnames follow the existing allowlist rules; an empty list is an error (a file client can never mean "all names"). Library: `github.com/BurntSushi/toml`, small and without dependencies.
 
 **bcrypt, not argon2id.** Both are secure for this use. argon2id's recommended settings need about 19 MiB per check, which a few concurrent wrong logins turn into an out-of-memory kill in a 64 MiB pod. bcrypt needs almost no memory and is available in common tools (`htpasswd -nbB`). `homeddns hash-password` uses cost 12.
 

@@ -31,11 +31,15 @@ When `ADDON_OPTIONS_PATH` is set, the JSON object in that file SHALL be read. Ea
 ## ADDED Requirements
 
 ### Requirement: Clients file
-`CLIENTS_FILE` SHALL name a file with one client per line as `name:bcrypt-hash:hostnames`, hostnames comma-separated; blank lines and lines starting with `#` SHALL be ignored. A missing file, a malformed line, an empty hostname list or a duplicate client name SHALL fail startup with the file name and line number.
+`CLIENTS_FILE` SHALL name a TOML file with one table `[clients.<name>]` per client, holding `password_hash` and the list `hostnames`. A missing or unreadable file, invalid TOML, an unknown key, a missing `password_hash`, an empty `hostnames` list or a client name used twice across all sources SHALL fail startup with an error naming the file and the line or client.
 
 #### Scenario: Two clients
-- **WHEN** the file holds `home:$2y$12$…:home.example.com` and `office:$2y$12$…:office.example.com,*.lab.example.com`
+- **WHEN** the file holds `[clients.home]` with `hostnames = ["home.example.com"]` and `[clients.office]` with `hostnames = ["office.example.com", "*.lab.example.com"]`, each with a `password_hash`
 - **THEN** two clients with these hostnames are configured
+
+#### Scenario: Typo in a key
+- **WHEN** a client table contains `hostname = ["home.example.com"]`
+- **THEN** startup fails naming the unknown key `hostname` and the client
 
 #### Scenario: Duplicate name
 - **WHEN** the file defines `home` and `AUTH_USERNAME` is also `home`

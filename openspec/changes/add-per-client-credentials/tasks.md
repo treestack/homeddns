@@ -3,7 +3,7 @@
 ## 1. Clients and authentication
 
 - [ ] 1.1 Client model (name, password check, allowlist) in `internal/auth`; the `AUTH_USERNAME` client built from the existing settings, unchanged in behaviour; verify existing auth tests pass unchanged
-- [ ] 1.2 `CLIENTS_FILE` parser with bcrypt hashes (`golang.org/x/crypto/bcrypt`), errors with file and line, duplicate check, low-cost warning; tests for every error case
+- [ ] 1.2 `CLIENTS_FILE` TOML parser (`github.com/BurntSushi/toml`, strict: unknown keys fail) with bcrypt hashes (`golang.org/x/crypto/bcrypt`), errors naming file and line or client, duplicate check across sources, low-cost warning; tests for every error case
 - [ ] 1.3 Lookup by username with a dummy-hash check for unknown names and at most 4 concurrent bcrypt checks; tests for timing path and the concurrency limit
 - [ ] 1.4 Add-on `clients` list from the options file; tests
 
@@ -16,7 +16,7 @@
 
 - [ ] 3.1 `homeddns hash-password` (no echo on a terminal, cost 12, no settings read); tests
 - [ ] 3.2 Add-on: `clients` list schema, `auth_username`/`auth_password` optional, translations, DOCS.md
-- [ ] 3.3 README: clients section (file format, `hash-password`, `htpasswd -nbB`, Kubernetes Secret mount, add-on), settings table, security section
+- [ ] 3.3 README: clients section (TOML example, `hash-password`, Kubernetes Secret mount, add-on), settings table, security section
 
 ## 4. Verification
 
