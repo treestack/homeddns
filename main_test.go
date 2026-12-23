@@ -78,6 +78,29 @@ func TestPortFlagOverridesSetting(t *testing.T) {
 	}
 }
 
+func TestServerFlagsWithoutCommand(t *testing.T) {
+	for _, args := range [][]string{{"--port", "9000"}, {"--port=9000"}, {"-port", "9000"}} {
+		h := newHarness(t, nil)
+		if err := run(h.env, args); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		if h.served == nil || h.served.Port != 9000 {
+			t.Fatalf("%v: server not started on port 9000", args)
+		}
+	}
+
+	h := newHarness(t, nil)
+	var stderr bytes.Buffer
+	if code := exitCode(run(h.env, []string{"--bogus"}), &stderr); code != 2 || h.served != nil {
+		t.Fatalf("--bogus: exit %d, served %v", code, h.served != nil)
+	}
+
+	h = newHarness(t, nil)
+	if err := run(h.env, []string{"--list-providers"}); err != nil || h.served != nil || !strings.Contains(h.stdout.String(), "fake") {
+		t.Fatalf("--list-providers: err %v, served %v, output %q", err, h.served != nil, h.stdout.String())
+	}
+}
+
 func TestSummaryShowsPortFlag(t *testing.T) {
 	h := newHarness(t, nil)
 	var logs bytes.Buffer

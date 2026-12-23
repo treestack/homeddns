@@ -82,6 +82,7 @@ func TestEndpoints(t *testing.T) {
 		wantRecord string // "type value" of home.example.com or *.example.com after the call
 	}{
 		{"standard update", "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", client, true, nil, "", 200, "good 198.51.0.10\n", "A 198.51.0.10"},
+		{"standard with trailing slash", "GET", "/nic/update/?hostname=home.example.com&myip=198.51.0.10", client, true, nil, "", 200, "good 198.51.0.10\n", "A 198.51.0.10"},
 		{"standard dual stack", "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10&myipv6=2a01:4f8::10", client, true, nil, "", 200, "good 198.51.0.10,2a01:4f8::10\n", "AAAA 2a01:4f8::10"},
 		{"standard nochg", "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", client, true,
 			[]provider.Record{{Name: "home.example.com", Type: "A", Value: "198.51.0.10"}}, "", 200, "nochg 198.51.0.10\n", "A 198.51.0.10"},

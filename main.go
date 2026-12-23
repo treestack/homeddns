@@ -146,7 +146,18 @@ func exitCode(err error, stderr io.Writer) int {
 	return 1
 }
 
+// globalFlag reports whether arg is one of the options before the command.
+func globalFlag(arg string) bool {
+	name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+	return name == "h" || name == "help" || name == "list-providers"
+}
+
 func run(e env, args []string) error {
+	// Flags of the default command may be given without naming it, e.g.
+	// "homeddns --port 9000".
+	if len(args) > 0 && strings.HasPrefix(args[0], "-") && !globalFlag(args[0]) {
+		return runServer(e, args)
+	}
 	global := flag.NewFlagSet("homeddns", flag.ContinueOnError)
 	global.SetOutput(io.Discard)
 	listProviders := global.Bool("list-providers", false, "list the providers included in this build")

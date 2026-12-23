@@ -63,7 +63,9 @@ func Handler(config Config) http.Handler {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "OK")
 	})
-	mux.Handle("/nic/update", protect(updateHandler(config.Service, resolver, true)))
+	standard := protect(updateHandler(config.Service, resolver, true))
+	mux.Handle("/nic/update", standard)
+	mux.Handle("/nic/update/", standard) // trailing slash, as some routers send it
 	mux.Handle("/", protect(updateHandler(config.Service, resolver, false)))
 	return mux
 }
