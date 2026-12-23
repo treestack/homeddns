@@ -18,7 +18,7 @@ The HTTP interface DynDNS clients (routers, inadyn, scripts) use to update addre
 - **THEN** the A record of `home.example.com` is set to `198.51.0.10` and the answer is `good 198.51.0.10`
 
 ### Requirement: Path update endpoint
-`GET /<hostname>` SHALL update records for the URL-decoded path as hostname. Every path except `/health`, `/nic/update` and paths below `/nic/update/` SHALL be handled this way. Query parameters `myip` and `myipv6` SHALL be honoured as on the standard endpoint.
+`GET /<hostname>` SHALL update records for the URL-decoded path as hostname. Every path except `/health`, `/status`, `/nic/update` and paths below `/nic/update/` SHALL be handled this way. Query parameters `myip` and `myipv6` SHALL be honoured as on the standard endpoint.
 
 #### Scenario: UniFi style request
 - **WHEN** an authenticated client sends `GET /home.example.com`
@@ -27,6 +27,10 @@ The HTTP interface DynDNS clients (routers, inadyn, scripts) use to update addre
 #### Scenario: Encoded wildcard
 - **WHEN** an authenticated client sends `GET /%2A.example.com`
 - **THEN** the records of `*.example.com` are updated
+
+#### Scenario: Status page is not a hostname
+- **WHEN** an authenticated client sends `GET /status`
+- **THEN** the status page is served and the provider is not called
 
 ### Requirement: Only GET on update endpoints
 The update endpoints SHALL answer any method other than GET with HTTP 405 and SHALL NOT change records.

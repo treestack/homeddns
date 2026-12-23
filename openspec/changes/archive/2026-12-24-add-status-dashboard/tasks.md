@@ -12,4 +12,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run `mise run fmt:check`, `go vet ./...`, `mise run test`, `mise run test:race` and `openspec validate add-status-dashboard --strict`; verify all pass
+- [x] 3.1 Run `mise run fmt:check`, `go vet ./...`, `mise run test`, `mise run test:race` and `openspec validate add-status-dashboard --strict`; verify all pass
