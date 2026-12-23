@@ -14,6 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/treestack/homeddns/internal/auth"
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
 	"github.com/treestack/homeddns/internal/provider/providertest"
@@ -41,7 +44,7 @@ func newHarness(t *testing.T, vars map[string]string) *harness {
 	for k, v := range vars {
 		all[k] = v
 	}
-	h.env = env{ctx: context.Background(), stdout: h.stdout, getenv: func(n string) string { return all[n] }, registry: registry}
+	h.env = env{ctx: context.Background(), stdin: strings.NewReader(""), stdout: h.stdout, getenv: func(n string) string { return all[n] }, registry: registry}
 
 	previous := serve
 	serve = func(_ context.Context, cfg server.Config) error {
@@ -341,5 +344,39 @@ func TestEndToEnd(t *testing.T) {
 	}
 	if !h.fake.Closed() {
 		t.Fatal("provider not closed on shutdown")
+	}
+}
+
+func TestHashPassword(t *testing.T) {
+	h := newHarness(t, nil)
+	h.env.getenv = func(string) string { t.Fatal("hash-password read a setting"); return "" }
+	h.env.stdin = strings.NewReader("s3cret\n")
+	if err := run(h.env, []string{"hash-password"}); err != nil {
+		t.Fatal(err)
+	}
+	hash := strings.TrimSpace(h.stdout.String())
+	if !strings.HasPrefix(hash, "$2a$12$") {
+		t.Fatalf("hash = %q, want a bcrypt hash with cost 12", hash)
+	}
+	client, err := auth.HashedClient("home", hash, nil)
+	if err != nil || client.Cost() != 12 {
+		t.Fatalf("hash not usable in CLIENTS_FILE: %v", err)
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte("s3cret")) != nil {
+		t.Fatal("hash does not verify the password")
+	}
+
+	for _, input := range []string{"", "\n"} {
+		h := newHarness(t, nil)
+		h.env.stdin = strings.NewReader(input)
+		var stderr bytes.Buffer
+		if code := exitCode(run(h.env, []string{"hash-password"}), &stderr); code != 2 || h.stdout.Len() != 0 {
+			t.Fatalf("empty password %q: exit %d, output %q", input, code, h.stdout.String())
+		}
+	}
+
+	h = newHarness(t, nil)
+	if err := run(h.env, []string{"help", "hash-password"}); err != nil || !strings.Contains(h.stdout.String(), "CLIENTS_FILE") {
+		t.Fatalf("help: %v %q", err, h.stdout.String())
 	}
 }

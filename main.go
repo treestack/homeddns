@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -15,6 +16,9 @@ import (
 	"strings"
 	"syscall"
 
+	"golang.org/x/term"
+
+	"github.com/treestack/homeddns/internal/auth"
 	"github.com/treestack/homeddns/internal/config"
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
@@ -37,10 +41,11 @@ Usage:
   homeddns [command] [options]
 
 Commands:
-  server    Run the DynDNS server (default)
-  update    Update a record with this machine's public address
-  version   Print the version
-  help      Show help for a command
+  server         Run the DynDNS server (default)
+  update         Update a record with this machine's public address
+  version        Print the version
+  hash-password  Hash a password for CLIENTS_FILE
+  help           Show help for a command
 
 Options:
   --list-providers  List available DNS providers
@@ -50,6 +55,19 @@ Examples:
   homeddns server --port 8053
   homeddns update home.example.com --type AAAA
   homeddns help update
+`
+
+const hashPasswordUsage = `HomeDDNS · Hash a password for CLIENTS_FILE
+
+Usage:
+  homeddns hash-password
+
+Reads the password from standard input (without echo in a terminal) and
+prints its bcrypt hash for password_hash in CLIENTS_FILE.
+
+Examples:
+  homeddns hash-password
+  printf '%s' "$PASSWORD" | homeddns hash-password
 `
 
 const serverUsage = `HomeDDNS · Run the DynDNS server
@@ -100,6 +118,8 @@ func printHelp(w io.Writer, command string) error {
 		help = updateUsage
 	case "version":
 		help = versionUsage
+	case "hash-password":
+		help = hashPasswordUsage
 	default:
 		return usageError{fmt.Sprintf("unknown command %q", command)}
 	}
@@ -120,6 +140,7 @@ func (e usageError) Error() string { return e.message }
 // env bundles what a command needs from the process.
 type env struct {
 	ctx      context.Context
+	stdin    io.Reader
 	stdout   io.Writer
 	getenv   func(string) string
 	registry *provider.Registry
@@ -130,7 +151,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	e := env{ctx: ctx, stdout: os.Stdout, getenv: os.Getenv, registry: provider.Default}
+	e := env{ctx: ctx, stdin: os.Stdin, stdout: os.Stdout, getenv: os.Getenv, registry: provider.Default}
 	os.Exit(exitCode(run(e, os.Args[1:]), os.Stderr))
 }
 
@@ -188,6 +209,8 @@ func run(e env, args []string) error {
 			return printHelp(e.stdout, rest[0])
 		}
 		return printHelp(e.stdout, "")
+	case "hash-password":
+		return runHashPassword(e, rest)
 	case "version":
 		if len(rest) == 1 && (rest[0] == "--help" || rest[0] == "-h") {
 			return printHelp(e.stdout, "version")
@@ -302,4 +325,44 @@ func runUpdate(e env, args []string) error {
 		return err
 	}
 	return selfUpdate(e.ctx, e.registry, cfg, name, *recordType)
+}
+
+// runHashPassword prints the bcrypt hash of a password read from stdin. It
+// reads no settings.
+func runHashPassword(e env, args []string) error {
+	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
+		return printHelp(e.stdout, "hash-password")
+	}
+	if len(args) > 0 {
+		return usageError{"hash-password takes no arguments; it reads the password from standard input"}
+	}
+	password, err := readPassword(e.stdin)
+	if err != nil {
+		return fmt.Errorf("read password: %w", err)
+	}
+	if password == "" {
+		return usageError{"empty password"}
+	}
+	hash, err := auth.HashPassword(password, auth.DefaultCost)
+	if err != nil {
+		return fmt.Errorf("hash password: %w", err)
+	}
+	_, err = fmt.Fprintln(e.stdout, hash)
+	return err
+}
+
+// readPassword reads one line; on a terminal it prompts on stderr and
+// does not echo.
+func readPassword(in io.Reader) (string, error) {
+	if file, ok := in.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
+		fmt.Fprint(os.Stderr, "Password: ")
+		password, err := term.ReadPassword(int(file.Fd()))
+		fmt.Fprintln(os.Stderr)
+		return string(password), err
+	}
+	line, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	return strings.TrimRight(line, "\r\n"), nil
 }
