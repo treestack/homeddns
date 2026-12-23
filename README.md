@@ -500,7 +500,7 @@ mise run test       # run all tests
 mise run test:race  # tests with the race detector
 mise run fmt:check  # fail on unformatted files
 mise run vuln       # govulncheck
-mise run lint:actions    # lint the GitHub Actions workflows
+mise run lint:actions    # lint the workflows and their shell scripts (arbitre, shellcheck)
 mise run lint:k8s        # render and validate the Kubernetes overlays
 mise run release:check   # check the GoReleaser configuration
 mise run release:snapshot
@@ -513,7 +513,11 @@ mise run run        # run the server with settings from the environment
 
 Set `VERSION` to stamp a version into the binary (`VERSION=1.0.0 mise run build`).
 
-CI runs these checks for every push to `main` and every pull request.
+CI runs these checks for every push to `main`, every pull request and once a
+week, so newly published vulnerabilities show up. Dependabot opens weekly
+pull requests for GitHub Actions, base images and Go modules. Go and the tools
+in `mise.toml` are updated by hand; a failing vulnerability scan in the weekly
+run is the reminder for Go.
 
 ### Releasing
 
