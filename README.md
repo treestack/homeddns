@@ -60,7 +60,7 @@ a Home Assistant add-on, on Kubernetes or as a single static binary.
 ### Container image
 
 `ghcr.io/treestack/homeddns` is available for linux/amd64, linux/arm64 and
-linux/arm/v7. Tags: the version (e.g. `0.2.0`), the minor version (`0.2`) and
+linux/arm/v7. Tags: the version (e.g. `0.3.0`), the minor version (`0.3`) and
 `latest`; pre-releases only get their full version. The image contains only
 the static binary, runs as a non-root user (UID 65532) and starts the server
 on port 8053. Arguments go to the binary, e.g.
@@ -72,7 +72,7 @@ With Docker Compose and an `.env` file for the secrets:
 # compose.yaml
 services:
   homeddns:
-    image: ghcr.io/treestack/homeddns:0.2
+    image: ghcr.io/treestack/homeddns:0.3
     restart: unless-stopped
     ports:
       - "8053:8053"
@@ -131,7 +131,7 @@ To use the manifests from your own kustomization, reference a release:
 
 ```yaml
 resources:
-  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.2.0
+  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.3.0
 ```
 
 Expose the Service through your Ingress controller or a LoadBalancer. Behind
@@ -465,9 +465,9 @@ sha256sum --check --ignore-missing checksums.txt
 cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \
   --certificate-identity-regexp "$ID" --certificate-oidc-issuer "$ISSUER"
 
-cosign verify ghcr.io/treestack/homeddns:0.2.0 \
+cosign verify ghcr.io/treestack/homeddns:0.3.0 \
   --certificate-identity-regexp "$ID" --certificate-oidc-issuer "$ISSUER"
-cosign verify ghcr.io/treestack/homeddns-addon:0.2.0 \
+cosign verify ghcr.io/treestack/homeddns-addon:0.3.0 \
   --certificate-identity-regexp "$ID" --certificate-oidc-issuer "$ISSUER"
 ```
 
