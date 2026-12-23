@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/treestack/homeddns/internal/auth"
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/logging"
@@ -26,10 +27,12 @@ const (
 // Config is the validated configuration.
 type Config struct {
 	Port               int
-	Username           string
+	Username           string // AUTH_USERNAME client, with Password and AllowedHostnames
 	Password           string
-	Provider           string // registered provider name
-	Domain             string // optional zone, lower case without trailing dot
+	ClientsFile        string        // CLIENTS_FILE
+	Clients            []auth.Client // further clients, set by RequireCredentials
+	Provider           string        // registered provider name
+	Domain             string        // optional zone, lower case without trailing dot
 	TTL                int
 	AllowedHostnames   hostname.Allowlist
 	TrustedProxies     []netip.Prefix
@@ -71,6 +74,7 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 
 	config.Username = settings("AUTH_USERNAME")
 	config.Password = settings("AUTH_PASSWORD")
+	config.ClientsFile = strings.TrimSpace(settings("CLIENTS_FILE"))
 	if config.Port, err = intSetting(settings, "PORT", DefaultPort, 1, 65535); err != nil {
 		return nil, err
 	}
@@ -102,18 +106,6 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 
 	config.logSummary()
 	return config, nil
-}
-
-// RequireCredentials reports a missing AUTH_USERNAME or AUTH_PASSWORD.
-// Only the server needs them.
-func (c *Config) RequireCredentials() error {
-	if c.Username == "" {
-		return fmt.Errorf("AUTH_USERNAME is required")
-	}
-	if c.Password == "" {
-		return fmt.Errorf("AUTH_PASSWORD is required")
-	}
-	return nil
 }
 
 // intSetting parses an integer setting. max 0 means no upper bound.

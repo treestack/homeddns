@@ -152,6 +152,9 @@ var sensitiveParts = []string{"password", "secret", "key", "token", "hash", "cus
 // IsSensitive reports whether a setting name looks like it holds a secret.
 func IsSensitive(name string) bool {
 	name = strings.ToLower(name)
+	if name == "clients" { // the add-on's client list holds plain passwords
+		return true
+	}
 	for _, part := range sensitiveParts {
 		if strings.Contains(name, part) {
 			return true
