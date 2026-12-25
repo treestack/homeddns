@@ -14,3 +14,7 @@ Look at the log first (`docker logs homeddns`, the add-on's Log tab,
 | A hostname is missing on `/status` | No update reached the DNS provider for it since the last restart, or it was rejected (see the log). |
 | Router reports success, but DNS shows the old address | Resolvers cache the old record until its TTL runs out; ask the provider's name server directly: `dig home.example.com @<name server>`. |
 | The server does not start | The log names the missing setting, e.g. `AUTH_PASSWORD` or the provider credentials. |
+| `911`, log mentions the rate limit | netcup rejected the call because of its API rate limit; HomeDDNS does not retry. Lower the update frequency of your router. |
+| `405` | The update endpoints only accept `GET`; check the client's request method. |
+| The server stops with `TRUSTED_PROXIES`, `PORT` or a certificate file in the error | An invalid setting, see [Settings](settings.md#precedence-and-validation). |
+| The router's address is blocked after changing the password | Wait out the 15-minute window; see [Failed logins](security.md#failed-logins). |

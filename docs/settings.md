@@ -24,7 +24,38 @@ listed under [Provider setup](providers.md).
 | `LOG_FORMAT` | `auto` | `auto` (pretty in a terminal, key-value text otherwise), `pretty`, `text`, or `json` |
 | `ADDON_OPTIONS_PATH` | — | Home Assistant options file |
 
-Booleans accept `true` or `1`.
+
+## Precedence and validation
+
+A setting is read from the Home Assistant options file first and then from
+the environment. A non-empty option wins; an empty one falls through to the
+environment. A missing, unreadable or invalid options file (anything but one
+JSON object) is logged as a warning and ignored; no option from it is used.
+
+The server refuses to start, with an error that names the setting, if
+
+- `AUTH_USERNAME` or `AUTH_PASSWORD` is missing,
+- `PORT` is not an integer from 1 to 65535, or `DNS_TTL` not a positive integer,
+- `LOG_FORMAT` is not one of the allowed values,
+- `TRUSTED_PROXIES` contains an invalid entry,
+- `DNS_PROVIDER` names an unknown provider (the error lists the ones in the
+  build), or the provider's credentials are incomplete,
+- `SSL=true` and the certificate or key file does not exist, or
+- the port is already in use.
+
+`homeddns update`, `version` and the help do not need `AUTH_USERNAME` and
+`AUTH_PASSWORD`.
+
+Details: booleans accept `true` or `1` in any capitalisation, anything else
+is false; `DNS_PROVIDER` is not case-sensitive and defaults to `netcup_ccp`;
+`DOMAIN` is lower-cased and loses a trailing dot; `CERTFILE` and `KEYFILE`
+values that do not start with `/` are looked up in `/ssl/`. At startup, one
+info line shows the provider, domain, port, TTL and TLS state, never a
+secret.
+
+On SIGINT or SIGTERM the server stops accepting connections, lets running
+updates finish for up to 30 seconds and exits with status 0. Reading a request
+may take at most 15 seconds.
 
 ## Logs
 
@@ -36,3 +67,13 @@ key-value text by default, preserving the previous format. Set
 or Kubernetes collectors), or `LOG_FORMAT=pretty` to select the compact
 format explicitly. The Home Assistant configuration also offers a log format
 option. `LOG_LEVEL=debug` includes additional diagnostics.
+
+What is logged: each successful update and each `nochg` at info level with
+hostname and addresses, rejected hostnames and addresses as warnings, provider
+errors as errors. `LOG_LEVEL` also accepts `warning`, in any capitalisation;
+`true` or `1` mean `debug`, any other unknown value means `info`. The server
+logs `starting HomeDDNS` with its version at startup. Passwords, API keys,
+customer numbers and AWS secrets are never logged at any level; options with
+`password`, `secret`, `key`, `token`, `hash` or `customer_number` in their name
+are shown with the value hidden. Colors are only used on a terminal and never
+with `NO_COLOR` set or `TERM=dumb`.

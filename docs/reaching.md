@@ -24,3 +24,28 @@ CGNAT addresses (`100.64.0.0/10`) are rejected like private ones. With
 `CLEANUP_STALE_RECORD=true`, an update of only one address family deletes the
 record of the other one, so an old A record does not keep pointing to an
 address you no longer have.
+
+## Client address behind a proxy
+
+Without `TRUSTED_PROXIES`, the client address is the address of the TCP
+connection, and `X-Forwarded-For` is ignored, so nobody can fake an address
+with that header. The client address is used when a request has no `myip`, and
+for the [failed-login limit](security.md#failed-logins).
+
+`TRUSTED_PROXIES` is a comma-separated list of CIDR prefixes and single
+addresses (e.g. `10.42.0.0/16,192.168.1.5`). An invalid entry stops the server
+at startup with an error that names it. When the connection comes from a
+trusted proxy, HomeDDNS reads the entries of all `X-Forwarded-For` headers
+from right to left and takes the first one that is not a trusted proxy as the
+client address. Entries may carry a port. If every entry is trusted, the
+leftmost one is used. If the client address cannot be read, an update without
+`myip` is answered with `911`.
+
+For example, with `TRUSTED_PROXIES=10.0.0.0/8`, a connection from `10.0.0.2`
+and `X-Forwarded-For: 203.0.113.5, 198.51.100.10`, the client is
+`198.51.100.10`: the address the last proxy added is the one that counts, not
+whatever the client claimed.
+
+The server listens on all local addresses, IPv4 and IPv6. With `SSL=true` it
+serves HTTPS only; both `CERTFILE` and `KEYFILE` must exist at startup, or the
+server stops and names the missing file.
