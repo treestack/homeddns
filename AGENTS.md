@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Guidance for AI coding agents working in this repository. Humans: see
-[README.md](README.md) for usage and development.
+[README.md](README.md) for development and [docs/](docs/) for usage.
 
 ## What this is
 
@@ -87,7 +87,7 @@ release:versions` checks it). See README → Releasing.
 
 ## Documentation
 
-The README is end-user documentation: settings, provider setup, router
-setup, troubleshooting. Update it with every user-visible change, and the
-add-on's `homeddns/DOCS.md` and `translations/en.yaml` with every add-on
+The end-user documentation lives in `docs/` and is published on Read the Docs
+(settings, provider setup, router setup, troubleshooting). Update it with
+every user-visible change, and the add-on's `homeddns/DOCS.md` and `translations/en.yaml` with every add-on
 option.

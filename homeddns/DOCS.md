@@ -49,7 +49,7 @@ https://<your-host>:8053/nic/update?hostname=home.example.com&myip=<ipaddr>&myip
 Without `myip`, the address the router connects from is used. When the
 router reaches the add-on inside your home network, that address is private
 and gets rejected, so keep `myip` in the URL. More clients (OpenWrt, inadyn,
-ddclient): <https://github.com/treestack/homeddns#router-setup>.
+ddclient): <https://homeddns.readthedocs.io/en/latest/routers/>.
 
 ## Responses
 
@@ -61,4 +61,4 @@ ddclient): <https://github.com/treestack/homeddns#router-setup>.
 | `nohost` | hostname not in the allowlist |
 | `911` | the DNS provider failed; see the add-on log |
 
-Troubleshooting: <https://github.com/treestack/homeddns#troubleshooting>
+Troubleshooting: <https://homeddns.readthedocs.io/en/latest/troubleshooting/>

@@ -1,0 +1,27 @@
+site_name: HomeDDNS
+site_description: Self-hosted dynamic DNS for a domain you already own
+site_url: https://homeddns.readthedocs.io/
+repo_url: https://github.com/treestack/homeddns
+edit_uri: edit/main/docs/
+strict: true
+
+theme:
+  name: readthedocs
+  navigation_depth: 2
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Provider setup: providers.md
+  - Reaching HomeDDNS: reaching.md
+  - Router setup: routers.md
+  - Update API: api.md
+  - Settings: settings.md
+  - Security: security.md
+  - Troubleshooting: troubleshooting.md
