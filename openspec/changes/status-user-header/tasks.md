@@ -12,7 +12,7 @@
 
 ## 3. Documentation
 
-- [ ] 3.1 README: add `STATUS_USER_HEADER` to the settings table and a "Behind an authenticating proxy" part to the status page section with a Traefik `forwardAuth` example (dedicated `/status` route, `authResponseHeaders`), the warnings about a wide `TRUSTED_PROXIES` range and checking that `/status` redirects to the login, and a note that the add-on does not offer the setting; verify the example YAML parses (`yq`)
+- [x] 3.1 README: add `STATUS_USER_HEADER` to the settings table and a "Behind an authenticating proxy" part to the status page section with a Traefik `forwardAuth` example (dedicated `/status` route, `authResponseHeaders`), the warnings about a wide `TRUSTED_PROXIES` range and checking that `/status` redirects to the login, and a note that the add-on does not offer the setting; verify the example YAML parses (`yq`)
 
 ## 4. Verification
 
