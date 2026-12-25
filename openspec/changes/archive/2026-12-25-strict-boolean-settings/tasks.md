@@ -10,4 +10,4 @@
 
 ## Workflow follow-up
 
-- Archive the change after merge: sync the delta into `openspec/specs/configuration` and move it to `openspec/changes/archive/`.
+- Archived before merge, together with the implementation.
