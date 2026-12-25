@@ -250,13 +250,14 @@ func runServer(e env, args []string) error {
 	}
 	slog.Info("starting HomeDDNS", "version", version)
 	return serve(e.ctx, server.Config{
-		Port:           cfg.Port,
-		TLS:            cfg.TLS,
-		CertFile:       cfg.CertFile,
-		KeyFile:        cfg.KeyFile,
-		Username:       cfg.Username,
-		Password:       cfg.Password,
-		TrustedProxies: cfg.TrustedProxies,
+		Port:             cfg.Port,
+		TLS:              cfg.TLS,
+		CertFile:         cfg.CertFile,
+		KeyFile:          cfg.KeyFile,
+		Username:         cfg.Username,
+		Password:         cfg.Password,
+		TrustedProxies:   cfg.TrustedProxies,
+		StatusUserHeader: cfg.StatusUserHeader,
 		Service: &update.Service{
 			Provider:           p,
 			Domain:             cfg.Domain,

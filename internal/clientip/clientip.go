@@ -144,6 +144,13 @@ func (r Resolver) Resolve(req *http.Request) (netip.Addr, error) {
 	return client, nil
 }
 
+// PeerTrusted reports whether the TCP peer of req is a trusted proxy.
+// X-Forwarded-For is not consulted.
+func (r Resolver) PeerTrusted(req *http.Request) bool {
+	peer, err := parseHostPort(req.RemoteAddr)
+	return err == nil && r.trusted(peer)
+}
+
 func (r Resolver) trusted(addr netip.Addr) bool {
 	for _, prefix := range r.Trusted {
 		if prefix.Contains(addr) {

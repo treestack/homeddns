@@ -365,6 +365,38 @@ func TestStatusPage(t *testing.T) {
 	}
 }
 
+func TestStatusUserHeader(t *testing.T) {
+	quietLogs(t)
+	fake := providertest.NewFake()
+	config := testConfig(fake, "")
+	config.Service.Status = status.New(nil)
+	config.StatusUserHeader = "Remote-User"
+	handler := Handler(config)
+
+	get := func(target, remote string) int {
+		req := httptest.NewRequest("GET", target, nil)
+		req.RemoteAddr = remote
+		req.Header.Set("Remote-User", "alice")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if code := get("/status", "10.0.0.2:4711"); code != 200 {
+		t.Errorf("/status from trusted proxy = %d, want 200", code)
+	}
+	if code := get("/status", "198.51.0.99:4711"); code != 401 {
+		t.Errorf("/status from untrusted peer = %d, want 401", code)
+	}
+	for _, target := range []string{"/nic/update?hostname=home.example.com&myip=198.51.0.10", "/home.example.com"} {
+		if code := get(target, "10.0.0.2:4711"); code != 401 {
+			t.Errorf("%s with header = %d, want 401", target, code)
+		}
+	}
+	if calls := len(fake.Calls()); calls != 0 {
+		t.Errorf("provider contacted %d times", calls)
+	}
+}
+
 func TestStatusPageEscapesHostnames(t *testing.T) {
 	store := status.New(nil)
 	store.Record("<b>x</b>.example.com", status.Good, nil)

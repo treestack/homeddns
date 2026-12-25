@@ -6,9 +6,9 @@
 
 ## 2. Authentication
 
-- [ ] 2.1 Add `clientip.Resolver.PeerTrusted(*http.Request) bool`; verify with tests for a trusted peer, an untrusted peer, and an untrusted peer that sends `X-Forwarded-For` from a trusted address
-- [ ] 2.2 Add `UserHeader` to `auth.Config` and accept it in `auth.Middleware` after the limit check (trusted peer, non-empty trimmed value, debug log, no limiter reset); verify with auth tests for every scenario in the "Proxy user header on the status page" and "Failed-login limit applies to the status page" requirements
-- [ ] 2.3 Pass the setting through `server.Config` and `main.go` to the `/status` middleware only; verify with server tests that `/status` accepts the header from a trusted proxy and `/nic/update` and the path-style endpoint answer 401 with it
+- [x] 2.1 Add `clientip.Resolver.PeerTrusted(*http.Request) bool`; verify with tests for a trusted peer, an untrusted peer, and an untrusted peer that sends `X-Forwarded-For` from a trusted address
+- [x] 2.2 Add `UserHeader` to `auth.Config` and accept it in `auth.Middleware` after the limit check (trusted peer, non-empty trimmed value, debug log, no limiter reset); verify with auth tests for every scenario in the "Proxy user header on the status page" and "Failed-login limit applies to the status page" requirements
+- [x] 2.3 Pass the setting through `server.Config` and `main.go` to the `/status` middleware only; verify with server tests that `/status` accepts the header from a trusted proxy and `/nic/update` and the path-style endpoint answer 401 with it
 
 ## 3. Documentation
 

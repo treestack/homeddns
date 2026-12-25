@@ -39,6 +39,8 @@ type Config struct {
 	Username       string
 	Password       string
 	TrustedProxies []netip.Prefix
+	// StatusUserHeader authenticates /status requests from trusted proxies.
+	StatusUserHeader string
 
 	// Service applies updates; its Provider is closed when Run returns.
 	Service *update.Service
@@ -49,21 +51,23 @@ func Handler(config Config) http.Handler {
 	resolver := clientip.Resolver{Trusted: config.TrustedProxies}
 	// One limiter for both update endpoints, so guesses count together.
 	limiter := auth.NewLimiter(time.Now)
-	protect := func(h http.Handler) http.Handler {
-		return auth.Middleware(auth.Config{
-			Username: config.Username,
-			Password: config.Password,
-			Resolver: resolver,
-			Limiter:  limiter,
-		}, h)
+	authConfig := auth.Config{
+		Username: config.Username,
+		Password: config.Password,
+		Resolver: resolver,
+		Limiter:  limiter,
 	}
+	protect := func(h http.Handler) http.Handler { return auth.Middleware(authConfig, h) }
+	// Only the status page honours the proxy user header.
+	statusAuth := authConfig
+	statusAuth.UserHeader = config.StatusUserHeader
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "OK")
 	})
-	mux.Handle("/status", protect(statusHandler(config.Service.Status, time.Now)))
+	mux.Handle("/status", auth.Middleware(statusAuth, statusHandler(config.Service.Status, time.Now)))
 	standard := protect(updateHandler(config.Service, resolver, true))
 	mux.Handle("/nic/update", standard)
 	mux.Handle("/nic/update/", standard) // trailing slash, as some routers send it
