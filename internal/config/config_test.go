@@ -118,10 +118,20 @@ func TestBooleansAndNormalisation(t *testing.T) {
 		len(config.AllowedHostnames) != 2 || len(config.TrustedProxies) != 2 || config.Provider != "aws_route53" {
 		t.Errorf("unexpected config: %+v", config)
 	}
+}
 
-	config, _ = Load(testRegistry(), env(map[string]string{"ALLOW_PRIVATE_IPS": "yes"}))
-	if config.AllowPrivateIPs {
-		t.Error(`"yes" must not enable a boolean setting`)
+func TestBooleanValues(t *testing.T) {
+	captureLogs(t)
+	for _, name := range []string{"ALLOW_PRIVATE_IPS", "CLEANUP_STALE_RECORD", "SSL"} {
+		for _, value := range []string{"", "False", "0"} {
+			if _, err := Load(testRegistry(), env(map[string]string{name: value})); err != nil {
+				t.Errorf("%s=%q: %v", name, value, err)
+			}
+		}
+		_, err := Load(testRegistry(), env(map[string]string{name: "yes"}))
+		if err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s=yes: error does not name the setting: %v", name, err)
+		}
 	}
 }
 
