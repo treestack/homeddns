@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"net/textproto"
 	"os"
 	"strconv"
 	"strings"
@@ -33,6 +34,7 @@ type Config struct {
 	TTL                int
 	AllowedHostnames   hostname.Allowlist
 	TrustedProxies     []netip.Prefix
+	StatusUserHeader   string // canonical header name, empty when unset
 	AllowPrivateIPs    bool
 	CleanupStaleRecord bool
 	TLS                bool
@@ -86,6 +88,9 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	if config.TrustedProxies, err = clientip.ParsePrefixes(settings("TRUSTED_PROXIES")); err != nil {
 		return nil, fmt.Errorf("invalid TRUSTED_PROXIES: %w", err)
 	}
+	if config.StatusUserHeader, err = headerName(settings, "STATUS_USER_HEADER"); err != nil {
+		return nil, err
+	}
 	config.AllowPrivateIPs = boolSetting(settings, "ALLOW_PRIVATE_IPS")
 	config.CleanupStaleRecord = boolSetting(settings, "CLEANUP_STALE_RECORD")
 
@@ -138,6 +143,18 @@ func boolSetting(settings provider.Settings, name string) bool {
 	return value == "true" || value == "1"
 }
 
+// headerName parses an optional HTTP header name setting: letters, digits
+// and '-', returned in canonical form.
+func headerName(settings provider.Settings, name string) (string, error) {
+	value := strings.TrimSpace(settings(name))
+	for _, r := range value {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-') {
+			return "", fmt.Errorf("invalid %s %q: must be a header name of letters, digits and '-'", name, value)
+		}
+	}
+	return textproto.CanonicalMIMEHeaderKey(value), nil
+}
+
 // certPath resolves a certificate setting; relative paths are below /ssl/.
 func certPath(value, fallback string) string {
 	value = strings.TrimSpace(value)
@@ -157,6 +174,7 @@ func (c *Config) logSummary() {
 	slog.Debug("configuration details",
 		"allowed_hostnames", strings.Join(c.AllowedHostnames, ","),
 		"trusted_proxies", fmt.Sprint(c.TrustedProxies),
+		"status_user_header", c.StatusUserHeader,
 		"allow_private_ips", c.AllowPrivateIPs,
 		"cleanup_stale_record", c.CleanupStaleRecord,
 		"certfile", c.CertFile, "keyfile", c.KeyFile)
