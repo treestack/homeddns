@@ -100,6 +100,10 @@ maintainers yet; reports are welcome.
 
 ## Notes on all providers
 
+All credentials of every provider (netcup's three values, the AWS keys and
+session token, the Cloudflare token) can also be read from files, see
+[Secrets](secrets.md).
+
 `DNS_PROVIDER` selects the provider. `homeddns --list-providers` lists the
 ones in your build. A record that already has the requested value is not
 written again (answer `nochg`).

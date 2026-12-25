@@ -53,6 +53,8 @@ a Home Assistant add-on, on Kubernetes or as a single static binary.
 - [Router setup](routers.md): Fritz!Box, UniFi, OpenWrt, inadyn, ddclient.
 - [Update API](api.md): requests, responses, status page, command line.
 - [Settings](settings.md): every setting and the log format.
+- [Secrets](secrets.md): passwords and keys from files, Docker and Kubernetes
+  secrets, OpenBao and Vault Agent.
 - [Security](security.md) and [Troubleshooting](troubleshooting.md).
 
 HomeDDNS is open source (MIT) on
@@ -70,6 +72,7 @@ reaching
 routers
 api
 settings
+secrets
 security
 troubleshooting
 ```

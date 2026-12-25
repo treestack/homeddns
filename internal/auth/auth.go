@@ -1,8 +1,6 @@
 package auth
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"log/slog"
 	"net/http"
@@ -16,6 +14,9 @@ import (
 type Config struct {
 	Username string
 	Password string
+	// Credentials, if set, is used instead of Username and Password and can
+	// be replaced while the server runs.
+	Credentials *Credentials
 	// Resolver determines the client address used for the failure limit.
 	Resolver clientip.Resolver
 	// Limiter counts failed logins; it must not be nil.
@@ -26,8 +27,10 @@ type Config struct {
 // passing a request to next. Clients over the failure limit get 429 even
 // with valid credentials.
 func Middleware(config Config, next http.Handler) http.Handler {
-	wantUser := sha256.Sum256([]byte(config.Username))
-	wantPassword := sha256.Sum256([]byte(config.Password))
+	credentials := config.Credentials
+	if credentials == nil {
+		credentials = NewCredentials(config.Username, config.Password)
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// An unresolvable client shares the zero-address bucket.
@@ -41,13 +44,9 @@ func Middleware(config Config, next http.Handler) http.Handler {
 		}
 
 		user, password, ok := parseBasic(r.Header.Get("Authorization"))
-		// Compare fixed-length digests in constant time and always
-		// evaluate both, so timing reveals neither length nor which failed.
-		userDigest := sha256.Sum256([]byte(user))
-		passwordDigest := sha256.Sum256([]byte(password))
-		match := subtle.ConstantTimeCompare(userDigest[:], wantUser[:]) &
-			subtle.ConstantTimeCompare(passwordDigest[:], wantPassword[:])
-		if !ok || match != 1 {
+		// Matches is constant-time and always evaluates both values.
+		match := credentials.Matches(user, password)
+		if !ok || !match {
 			config.Limiter.Fail(client)
 			slog.Warn("failed login", "client", client.String())
 			w.Header().Set("WWW-Authenticate", `Basic realm="DynDNS"`)

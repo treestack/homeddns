@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/hostname"
@@ -20,7 +21,9 @@ const (
 	DefaultTTL      = 60
 	DefaultCertFile = "/ssl/fullchain.pem"
 	DefaultKeyFile  = "/ssl/privkey.pem"
-	sslDir          = "/ssl/"
+	// DefaultSecretReloadInterval is the default of SECRET_RELOAD_INTERVAL, in seconds.
+	DefaultSecretReloadInterval = 10
+	sslDir                      = "/ssl/"
 )
 
 // Config is the validated configuration.
@@ -39,6 +42,12 @@ type Config struct {
 	CertFile           string
 	KeyFile            string
 
+	// SecretFiles are the secret settings read from <NAME>_FILE files, with
+	// their paths. SecretReloadInterval is how often they are checked for
+	// changes; 0 turns reloading off.
+	SecretFiles          map[string]string
+	SecretReloadInterval time.Duration
+
 	// Settings is the lookup providers read their own settings from.
 	Settings provider.Settings
 }
@@ -56,6 +65,9 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	path := getenv("ADDON_OPTIONS_PATH")
 	if path != "" {
 		options = LoadOptions(path)
+	}
+	if err := checkSecretFiles(directLookup(options, getenv)); err != nil {
+		return nil, err
 	}
 	settings := NewSettings(options, getenv)
 	logging.SetLevel(settings("LOG_LEVEL"))
@@ -88,6 +100,13 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	}
 	config.AllowPrivateIPs = boolSetting(settings, "ALLOW_PRIVATE_IPS")
 	config.CleanupStaleRecord = boolSetting(settings, "CLEANUP_STALE_RECORD")
+
+	config.SecretFiles = SecretFiles(directLookup(options, getenv))
+	interval, err := intSetting(settings, "SECRET_RELOAD_INTERVAL", DefaultSecretReloadInterval, 0, 0)
+	if err != nil {
+		return nil, err
+	}
+	config.SecretReloadInterval = time.Duration(interval) * time.Second
 
 	config.TLS = boolSetting(settings, "SSL")
 	config.CertFile = certPath(settings("CERTFILE"), DefaultCertFile)
