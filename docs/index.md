@@ -57,3 +57,16 @@ a Home Assistant add-on, on Kubernetes or as a single static binary.
 HomeDDNS is open source (MIT) on
 [GitHub](https://github.com/treestack/homeddns). Inspired by markussiebert's
 original HomeDDNS.
+
+```{toctree}
+:hidden:
+
+installation
+providers
+reaching
+routers
+api
+settings
+security
+troubleshooting
+```
