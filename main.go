@@ -248,6 +248,10 @@ func runServer(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	p, credentials, err := withSecretReload(e.ctx, e.registry, cfg, p)
+	if err != nil {
+		return err
+	}
 	slog.Info("starting HomeDDNS", "version", version)
 	return serve(e.ctx, server.Config{
 		Port:           cfg.Port,
@@ -256,6 +260,7 @@ func runServer(e env, args []string) error {
 		KeyFile:        cfg.KeyFile,
 		Username:       cfg.Username,
 		Password:       cfg.Password,
+		Credentials:    credentials,
 		TrustedProxies: cfg.TrustedProxies,
 		Service: &update.Service{
 			Provider:           p,

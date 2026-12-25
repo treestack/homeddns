@@ -18,7 +18,7 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run `mise run fmt:check`, `mise exec -- go vet ./...`, `mise run test`, `mise run test:race` and `openspec validate file-based-settings --strict`; verify all pass
+- [x] 4.1 Run `mise run fmt:check`, `mise exec -- go vet ./...`, `mise run test`, `mise run test:race` and `openspec validate file-based-settings --strict`; verify all pass
 
 ## Workflow follow-up
 

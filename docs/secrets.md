@@ -131,7 +131,42 @@ CLOUDFLARE_API_TOKEN_FILE=/secrets/cloudflare_api_token
 HomeDDNS does not talk to OpenBao or Vault itself, so authentication, token
 renewal and the choice of secrets engine stay in the agent's configuration.
 
-```{note}
-HomeDDNS reads the files when it starts. After a secret changes, restart
-HomeDDNS to use the new value.
-```
+## Reloading rotated secrets
+
+HomeDDNS checks the files of the `*_FILE` settings every
+`SECRET_RELOAD_INTERVAL` seconds (default 10, `0` turns it off) and applies
+changes without a restart: the server's login (`AUTH_USERNAME`,
+`AUTH_PASSWORD`) and the provider credentials. This is what makes rotated and
+short-lived secrets work, for example dynamic AWS credentials from the
+[OpenBao](https://openbao.org/) or Vault AWS secrets engine, which the agent
+renews into the files before they expire.
+
+How it behaves:
+
+- **Only `*_FILE` settings are reloaded.** A secret given directly, a
+  `_FILE` variable added later, and every other setting (`PORT`, `DOMAIN`,
+  `ALLOWED_HOSTNAMES`, ...) need a restart.
+- **A change is applied when two checks in a row see the same new content.**
+  Secrets that consist of several files (the AWS key and secret key, the three
+  netcup values, username and password) are often written one after another;
+  HomeDDNS waits until they are complete instead of using half of a rotation.
+  A rotation therefore takes effect after one to two intervals.
+- **Running updates are not interrupted.** They finish with the old
+  credentials; new requests use the new ones. The failed-login counters and
+  the status page are kept.
+- **A bad file never replaces working credentials.** If a file is missing,
+  unreadable or empty, or a provider cannot be created from the new values,
+  HomeDDNS keeps using the old credentials, logs a warning that names the
+  setting and the file (once per problem, never a value) and tries again at
+  the next check. When the file is fixed, the change is applied and logged.
+- **New credentials are not tested against the DNS provider.** If the DNS
+  provider rejects them, updates answer `911` and the log shows the provider
+  error until the file holds working credentials; HomeDDNS does not go back to
+  the old ones.
+- Each reload is logged at info level (`reloaded secrets`) with the names of
+  the settings that changed, never their values.
+
+With Kubernetes secret volumes, the kubelet updates the mounted files by
+replacing a symbolic link, which HomeDDNS detects like any other change. A
+Secret mounted with `subPath` is never updated by Kubernetes; mount the whole
+volume as in the example above.

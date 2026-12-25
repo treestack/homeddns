@@ -36,8 +36,11 @@ type Config struct {
 	CertFile string
 	KeyFile  string
 
-	Username       string
-	Password       string
+	Username string
+	Password string
+	// Credentials, if set, replaces Username and Password and can be
+	// replaced while the server runs.
+	Credentials    *auth.Credentials
 	TrustedProxies []netip.Prefix
 
 	// Service applies updates; its Provider is closed when Run returns.
@@ -51,10 +54,11 @@ func Handler(config Config) http.Handler {
 	limiter := auth.NewLimiter(time.Now)
 	protect := func(h http.Handler) http.Handler {
 		return auth.Middleware(auth.Config{
-			Username: config.Username,
-			Password: config.Password,
-			Resolver: resolver,
-			Limiter:  limiter,
+			Username:    config.Username,
+			Password:    config.Password,
+			Credentials: config.Credentials,
+			Resolver:    resolver,
+			Limiter:     limiter,
 		}, h)
 	}
 

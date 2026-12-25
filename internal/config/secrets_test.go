@@ -203,3 +203,63 @@ func TestSecretContentNeverLogged(t *testing.T) {
 		t.Errorf("error %v", err)
 	}
 }
+
+func TestSecretReloadInterval(t *testing.T) {
+	file := writeSecret(t, "pw")
+	base := func(extra map[string]string) func(string) string {
+		vars := map[string]string{"AUTH_USERNAME": "u", "AUTH_PASSWORD_FILE": file}
+		for k, v := range extra {
+			vars[k] = v
+		}
+		return fileEnv(vars)
+	}
+	tests := []struct {
+		name  string
+		value string
+		want  int // seconds
+		fails bool
+	}{
+		{"default", "", 10, false},
+		{"set", "3", 3, false},
+		{"off", "0", 0, false},
+		{"not a number", "soon", 0, true},
+		{"negative", "-1", 0, true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			captureLogs(t)
+			config, err := Load(testRegistry(), base(map[string]string{"SECRET_RELOAD_INTERVAL": test.value}))
+			if test.fails {
+				if err == nil || !strings.Contains(err.Error(), "SECRET_RELOAD_INTERVAL") {
+					t.Fatalf("want an error naming SECRET_RELOAD_INTERVAL, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := int(config.SecretReloadInterval.Seconds()); got != test.want {
+				t.Errorf("interval = %ds, want %ds", got, test.want)
+			}
+		})
+	}
+}
+
+func TestWatchedSecretFiles(t *testing.T) {
+	captureLogs(t)
+	password := writeSecret(t, "pw")
+	token := writeSecret(t, "tok")
+	config, err := Load(testRegistry(), fileEnv(map[string]string{
+		"AUTH_USERNAME":             "u",
+		"AUTH_PASSWORD_FILE":        password,
+		"CLOUDFLARE_API_TOKEN_FILE": token,
+		"PORT_FILE":                 "ignored",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(config.SecretFiles) != 2 || config.SecretFiles["AUTH_PASSWORD"] != password ||
+		config.SecretFiles["CLOUDFLARE_API_TOKEN"] != token {
+		t.Errorf("watched files = %v", config.SecretFiles)
+	}
+}
