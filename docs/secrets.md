@@ -143,6 +143,11 @@ renews into the files before they expire.
 
 How it behaves:
 
+- **The files are polled, not watched.** HomeDDNS reads them every interval
+  and compares the content; it does not use file system events or
+  modification times. That also works for symbolic-link swaps (Kubernetes),
+  files renamed into place (secret agents) and network file systems. Lower
+  the interval for faster rotations.
 - **Only `*_FILE` settings are reloaded.** A secret given directly, a
   `_FILE` variable added later, and every other setting (`PORT`, `DOMAIN`,
   `ALLOWED_HOSTNAMES`, ...) need a restart.
