@@ -44,6 +44,7 @@ The server refuses to start, with an error that names the setting, if
   or empty,
 - `PORT` is not an integer from 1 to 65535, or `DNS_TTL` not a positive integer,
 - `LOG_FORMAT` is not one of the allowed values, or `SECRET_RELOAD_INTERVAL` is not a non-negative integer,
+- `ALLOW_PRIVATE_IPS`, `CLEANUP_STALE_RECORD` or `SSL` is not a boolean,
 - `TRUSTED_PROXIES` contains an invalid entry,
 - `DNS_PROVIDER` names an unknown provider (the error lists the ones in the
   build), or the provider's credentials are incomplete,
@@ -53,8 +54,8 @@ The server refuses to start, with an error that names the setting, if
 `homeddns update`, `version` and the help do not need `AUTH_USERNAME` and
 `AUTH_PASSWORD`.
 
-Details: booleans accept `true` or `1` in any capitalisation, anything else
-is false; `DNS_PROVIDER` is not case-sensitive and defaults to `netcup_ccp`;
+Details: booleans accept `true`, `1`, `false` or `0` in any capitalisation,
+and empty means false; `DNS_PROVIDER` is not case-sensitive and defaults to `netcup_ccp`;
 `DOMAIN` is lower-cased and loses a trailing dot; `CERTFILE` and `KEYFILE`
 values that do not start with `/` are looked up in `/ssl/`. At startup, one
 info line shows the provider, domain, port, TTL and TLS state, never a

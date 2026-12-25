@@ -98,8 +98,12 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	if config.TrustedProxies, err = clientip.ParsePrefixes(settings("TRUSTED_PROXIES")); err != nil {
 		return nil, fmt.Errorf("invalid TRUSTED_PROXIES: %w", err)
 	}
-	config.AllowPrivateIPs = boolSetting(settings, "ALLOW_PRIVATE_IPS")
-	config.CleanupStaleRecord = boolSetting(settings, "CLEANUP_STALE_RECORD")
+	if config.AllowPrivateIPs, err = boolSetting(settings, "ALLOW_PRIVATE_IPS"); err != nil {
+		return nil, err
+	}
+	if config.CleanupStaleRecord, err = boolSetting(settings, "CLEANUP_STALE_RECORD"); err != nil {
+		return nil, err
+	}
 
 	config.SecretFiles = SecretFiles(directLookup(options, getenv))
 	interval, err := intSetting(settings, "SECRET_RELOAD_INTERVAL", DefaultSecretReloadInterval, 0, 0)
@@ -108,7 +112,9 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	}
 	config.SecretReloadInterval = time.Duration(interval) * time.Second
 
-	config.TLS = boolSetting(settings, "SSL")
+	if config.TLS, err = boolSetting(settings, "SSL"); err != nil {
+		return nil, err
+	}
 	config.CertFile = certPath(settings("CERTFILE"), DefaultCertFile)
 	config.KeyFile = certPath(settings("KEYFILE"), DefaultKeyFile)
 	if config.TLS {
@@ -151,10 +157,16 @@ func intSetting(settings provider.Settings, name string, fallback, min, max int)
 	return value, nil
 }
 
-// boolSetting is true for "true" or "1", case-insensitively.
-func boolSetting(settings provider.Settings, name string) bool {
-	value := strings.ToLower(strings.TrimSpace(settings(name)))
-	return value == "true" || value == "1"
+// boolSetting parses a boolean setting, case-insensitively; empty is false.
+func boolSetting(settings provider.Settings, name string) (bool, error) {
+	text := strings.TrimSpace(settings(name))
+	switch strings.ToLower(text) {
+	case "true", "1":
+		return true, nil
+	case "", "false", "0":
+		return false, nil
+	}
+	return false, fmt.Errorf("invalid %s %q: must be true, false, 1 or 0", name, text)
 }
 
 // certPath resolves a certificate setting; relative paths are below /ssl/.
