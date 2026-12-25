@@ -13,9 +13,13 @@ curl -u dyndns:password "https://dyndns.example.com/home.example.com"
   either, the address the client connects from is used (IPv4 sets A, IPv6
   sets AAAA).
 - Private, CGNAT, link-local, loopback, multicast and documentation
-  addresses are rejected unless `ALLOW_PRIVATE_IPS=true`.
-- Wildcards work: `hostname=*.example.com` (or `/%2A.example.com`).
-- `GET /health` answers `OK` without authentication.
+  addresses are rejected unless `ALLOW_PRIVATE_IPS=true`; see
+  [How it works](how-it-works.md#addresses) for the rules.
+- Wildcards work: `hostname=*.example.com` (or `/%2A.example.com`), if `ALLOWED_HOSTNAMES` allows them.
+- Only `GET` is accepted on the update endpoints; other methods get `405`.
+- `/nic/update/` with a trailing slash works like `/nic/update`, for routers that send it.
+- In the path style, every path except `/health`, `/status` and `/nic/update` is taken as the hostname. `GET /` has no hostname and answers `notfqdn`.
+- `GET /health` answers `OK` for any method, without authentication and without calling the DNS provider.
 
 ## Status page
 
@@ -29,6 +33,14 @@ The history is kept in memory only: after a restart the page is empty until
 each router sends its next update. Requests rejected before reaching the
 DNS provider (`nohost`, `notfqdn`, a non-public address) do not show up;
 look at the log for those.
+
+The list is sorted by hostname and holds at most 256 hostnames; when a new
+one would exceed that, the one updated longest ago is dropped. A failed update
+(`911`) keeps the shown addresses and last change time and only updates the
+status and the update time. `GET` and `HEAD` work; other methods get `405`.
+The page is self-contained: it loads nothing external, runs no script, and is
+sent with `Cache-Control: no-store` and a Content-Security-Policy that forbids
+scripts and framing.
 
 ## Responses
 
@@ -62,3 +74,10 @@ homeddns help update                      # show help for one command (also: upd
 `update` looks up the machine's public IPv4 or IPv6 address at ipify.org,
 uses `DOMAIN` as the zone and exits. Errors exit with status 1, command line
 mistakes with status 2.
+
+`homeddns server --port N` overrides `PORT`. `version`, `--list-providers`
+and the help need no settings at all, and `update` needs `DOMAIN` and the
+provider's settings but not `AUTH_USERNAME` and `AUTH_PASSWORD`. The lookup of
+the public address has to finish within 30 seconds, rejects an answer that is
+not a single address of the requested family, and changes no record when it
+fails. `--type` accepts only `A` and `AAAA`.

@@ -97,3 +97,15 @@ one record. A record that is proxied (orange cloud) stays proxied with an
 automatic TTL, and its comment and tags are kept; new records are created as
 DNS only. HomeDDNS has not been tested against the real Cloudflare API by its
 maintainers yet; reports are welcome.
+
+## Notes on all providers
+
+`DNS_PROVIDER` selects the provider. `homeddns --list-providers` lists the
+ones in your build. A record that already has the requested value is not
+written again (answer `nochg`).
+
+netcup logs in once and reuses the API session, replacing it after 10 minutes
+of inactivity and retrying a rejected call once. A call rejected because of
+netcup's rate limit is not retried; the update answers `911` and the log
+mentions the rate limit. netcup records are addressed relative to the zone
+(`@` for the apex).

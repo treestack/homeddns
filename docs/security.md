@@ -14,6 +14,22 @@
 Found a vulnerability? Please report it privately, see
 [SECURITY.md](https://github.com/treestack/homeddns/blob/main/SECURITY.md).
 
+## Failed logins
+
+Failed logins are counted per client address (see
+[Reaching HomeDDNS](reaching.md#client-address-behind-a-proxy): behind a
+trusted proxy, per real client, so one misconfigured router does not lock out
+the others). After 10 failures within a fixed 15-minute window, further
+requests from that address are answered with `429` and `Retry-After: 900`,
+even with the correct password, until the window ends. A successful login
+resets the count. The counters are kept in memory, so a restart clears them.
+Each failed login and each blocked request is logged as a warning with the
+client address, never with the credentials they sent.
+
+The password is compared as plain text (a value that looks like a hash is not
+interpreted as one), in constant time. The same login protects `/status`; only
+`/health` is open.
+
 ## Verifying a release
 
 The release checksums and both images are signed keylessly with

@@ -46,9 +46,10 @@ a Home Assistant add-on, on Kubernetes or as a single static binary.
 ## Where to go next
 
 - [Installation](installation.md): container, Home Assistant add-on,
-  Kubernetes, binary.
+  Kubernetes, binary. The [add-on](addon.md) has its own page.
 - [Provider setup](providers.md): netcup, AWS Route53, Cloudflare.
-- [Reaching HomeDDNS](reaching.md): LAN or internet, IPv6 and CGNAT.
+- [How it works](how-it-works.md): hostnames, zones, the allowlist, addresses.
+- [Reaching HomeDDNS](reaching.md): LAN or internet, proxies, IPv6 and CGNAT.
 - [Router setup](routers.md): Fritz!Box, UniFi, OpenWrt, inadyn, ddclient.
 - [Update API](api.md): requests, responses, status page, command line.
 - [Settings](settings.md): every setting and the log format.
@@ -62,7 +63,9 @@ original HomeDDNS.
 :hidden:
 
 installation
+addon
 providers
+how-it-works
 reaching
 routers
 api

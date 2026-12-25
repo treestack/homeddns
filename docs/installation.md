@@ -39,16 +39,9 @@ NETCUP_API_PASSWORD=…
 
 ## Home Assistant add-on
 
-1. In Home Assistant, open Settings → Add-ons (called "Apps" in newer
-   versions) → Add-on Store → ⋮ → Repositories and add
-   `https://github.com/treestack/homeddns`.
-2. Install **HomeDDNS**, fill in the Configuration tab and start it.
-
-The add-on runs on amd64 and aarch64 systems and can serve HTTPS with
-certificates from Home Assistant's `/ssl` folder, for example from the
-Let's Encrypt add-on. Its Documentation tab explains every option; the
-option names match the [settings](settings.md) in lower case
-(`auth_password` is `AUTH_PASSWORD`).
+Add `https://github.com/treestack/homeddns` as an add-on repository in Home
+Assistant, install **HomeDDNS**, fill in the Configuration tab and start it.
+See [Home Assistant add-on](addon.md) for the options.
 
 ## Kubernetes
 
