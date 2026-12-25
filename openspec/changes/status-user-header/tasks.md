@@ -16,7 +16,7 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run `mise run fmt:check`, `mise run test`, `mise run test:race`, `mise exec -- go vet ./...`, `mise exec -- go vet -tags live ./...` and `openspec validate status-user-header --strict`; verify all pass
+- [x] 4.1 Run `mise run fmt:check`, `mise run test`, `mise run test:race`, `mise exec -- go vet ./...`, `mise exec -- go vet -tags live ./...` and `openspec validate status-user-header --strict`; verify all pass
 
 ## Workflow follow-up
 
