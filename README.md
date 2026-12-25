@@ -58,7 +58,7 @@ Set `VERSION` to stamp a version into the binary (`VERSION=1.0.0 mise run build`
 To preview the documentation locally (needs Python):
 
 ```sh
-pip install -r docs/requirements.txt && mkdocs serve
+pip install -r docs/requirements.txt && sphinx-build docs docs/_build/html
 ```
 
 Changes reach `main` only through pull requests that pass CI. CI runs these
