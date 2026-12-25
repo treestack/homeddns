@@ -25,6 +25,10 @@ listed under [Provider setup](providers.md).
 | `ADDON_OPTIONS_PATH` | — | Home Assistant options file |
 
 
+Secret settings (the passwords, keys and tokens) can also be given as a file
+with `<NAME>_FILE`, for example `AUTH_PASSWORD_FILE=/run/secrets/password`;
+see [Secrets](secrets.md).
+
 ## Precedence and validation
 
 A setting is read from the Home Assistant options file first and then from
@@ -34,7 +38,9 @@ JSON object) is logged as a warning and ignored; no option from it is used.
 
 The server refuses to start, with an error that names the setting, if
 
-- `AUTH_USERNAME` or `AUTH_PASSWORD` is missing,
+- `AUTH_USERNAME` or `AUTH_PASSWORD` is missing (also as a `_FILE` variant),
+- a secret is given both directly and as a `_FILE`, or its file is missing
+  or empty,
 - `PORT` is not an integer from 1 to 65535, or `DNS_TTL` not a positive integer,
 - `LOG_FORMAT` is not one of the allowed values,
 - `TRUSTED_PROXIES` contains an invalid entry,

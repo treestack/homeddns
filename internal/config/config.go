@@ -57,6 +57,9 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	if path != "" {
 		options = LoadOptions(path)
 	}
+	if err := checkSecretFiles(directLookup(options, getenv)); err != nil {
+		return nil, err
+	}
 	settings := NewSettings(options, getenv)
 	logging.SetLevel(settings("LOG_LEVEL"))
 	if err := logging.SetFormat(settings("LOG_FORMAT")); err != nil {

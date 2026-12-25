@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/treestack/homeddns/internal/config"
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
 )
@@ -108,5 +109,33 @@ func TestFactoryRegisteredWithZoneID(t *testing.T) {
 	}
 	if name, err := provider.Default.Resolve("route53"); err != nil || name != Name {
 		t.Fatalf("alias route53 = %q, %v", name, err)
+	}
+}
+
+func TestStaticKeysFromFiles(t *testing.T) {
+	isolateAWS(t)
+	file := func(content string) string {
+		path := filepath.Join(t.TempDir(), "secret")
+		if err := os.WriteFile(path, []byte(content+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	vars := map[string]string{
+		"AWS_ACCESS_KEY_ID_FILE":     file("AKIAEXAMPLE"),
+		"AWS_SECRET_ACCESS_KEY_FILE": file("secret-key"),
+		"AWS_SESSION_TOKEN_FILE":     file("session"),
+	}
+	settings := config.NewSettings(nil, func(name string) string { return vars[name] })
+	cfg, err := loadConfig(context.Background(), settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	creds, err := cfg.Credentials.Retrieve(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if creds.AccessKeyID != "AKIAEXAMPLE" || creds.SecretAccessKey != "secret-key" || creds.SessionToken != "session" {
+		t.Error("the static credentials do not match the files")
 	}
 }

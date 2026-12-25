@@ -58,7 +58,8 @@ cp secret.env.example secret.env   # fill in; secret.env is ignored by Git
 kubectl apply -n homeddns -k .
 ```
 
-Settings and credentials come from a Secret generated from `secret.env`. The
+Settings and credentials come from a Secret generated from `secret.env`; to
+mount the secrets as files instead, see [Secrets](secrets.md#kubernetes). The
 `route53` overlay runs the pod with a ServiceAccount for
 [IRSA](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html):
 set its `eks.amazonaws.com/role-arn` annotation to a role with the
