@@ -7,3 +7,6 @@
 
 # Kubernetes overlay secrets
 deploy/kubernetes/overlays/*/secret.env
+
+# Documentation build output
+/docs/_build/

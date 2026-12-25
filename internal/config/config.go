@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/hostname"
@@ -21,7 +22,9 @@ const (
 	DefaultTTL      = 60
 	DefaultCertFile = "/ssl/fullchain.pem"
 	DefaultKeyFile  = "/ssl/privkey.pem"
-	sslDir          = "/ssl/"
+	// DefaultSecretReloadInterval is the default of SECRET_RELOAD_INTERVAL, in seconds.
+	DefaultSecretReloadInterval = 10
+	sslDir                      = "/ssl/"
 )
 
 // Config is the validated configuration.
@@ -41,6 +44,12 @@ type Config struct {
 	CertFile           string
 	KeyFile            string
 
+	// SecretFiles are the secret settings read from <NAME>_FILE files, with
+	// their paths. SecretReloadInterval is how often they are checked for
+	// changes; 0 turns reloading off.
+	SecretFiles          map[string]string
+	SecretReloadInterval time.Duration
+
 	// Settings is the lookup providers read their own settings from.
 	Settings provider.Settings
 }
@@ -58,6 +67,9 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	path := getenv("ADDON_OPTIONS_PATH")
 	if path != "" {
 		options = LoadOptions(path)
+	}
+	if err := checkSecretFiles(directLookup(options, getenv)); err != nil {
+		return nil, err
 	}
 	settings := NewSettings(options, getenv)
 	logging.SetLevel(settings("LOG_LEVEL"))
@@ -91,10 +103,23 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	if config.StatusUserHeader, err = headerName(settings, "STATUS_USER_HEADER"); err != nil {
 		return nil, err
 	}
-	config.AllowPrivateIPs = boolSetting(settings, "ALLOW_PRIVATE_IPS")
-	config.CleanupStaleRecord = boolSetting(settings, "CLEANUP_STALE_RECORD")
+	if config.AllowPrivateIPs, err = boolSetting(settings, "ALLOW_PRIVATE_IPS"); err != nil {
+		return nil, err
+	}
+	if config.CleanupStaleRecord, err = boolSetting(settings, "CLEANUP_STALE_RECORD"); err != nil {
+		return nil, err
+	}
 
-	config.TLS = boolSetting(settings, "SSL")
+	config.SecretFiles = SecretFiles(directLookup(options, getenv))
+	interval, err := intSetting(settings, "SECRET_RELOAD_INTERVAL", DefaultSecretReloadInterval, 0, 0)
+	if err != nil {
+		return nil, err
+	}
+	config.SecretReloadInterval = time.Duration(interval) * time.Second
+
+	if config.TLS, err = boolSetting(settings, "SSL"); err != nil {
+		return nil, err
+	}
 	config.CertFile = certPath(settings("CERTFILE"), DefaultCertFile)
 	config.KeyFile = certPath(settings("KEYFILE"), DefaultKeyFile)
 	if config.TLS {
@@ -137,10 +162,16 @@ func intSetting(settings provider.Settings, name string, fallback, min, max int)
 	return value, nil
 }
 
-// boolSetting is true for "true" or "1", case-insensitively.
-func boolSetting(settings provider.Settings, name string) bool {
-	value := strings.ToLower(strings.TrimSpace(settings(name)))
-	return value == "true" || value == "1"
+// boolSetting parses a boolean setting, case-insensitively; empty is false.
+func boolSetting(settings provider.Settings, name string) (bool, error) {
+	text := strings.TrimSpace(settings(name))
+	switch strings.ToLower(text) {
+	case "true", "1":
+		return true, nil
+	case "", "false", "0":
+		return false, nil
+	}
+	return false, fmt.Errorf("invalid %s %q: must be true, false, 1 or 0", name, text)
 }
 
 // headerName parses an optional HTTP header name setting: letters, digits

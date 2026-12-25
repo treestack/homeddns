@@ -311,3 +311,36 @@ func TestMiddlewareUserHeaderRespectsLimit(t *testing.T) {
 		t.Fatalf("status = %d, Retry-After = %q; want 429 and 900", rec.Code, rec.Header().Get("Retry-After"))
 	}
 }
+
+func TestReplacedCredentials(t *testing.T) {
+	h := newHarness(t, "")
+	creds := NewCredentials("dyndns", "old-password")
+	limiter := NewLimiter(h.clock.Now)
+	h.handler = Middleware(Config{Credentials: creds, Limiter: limiter},
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+
+	if rec := h.do("198.51.0.10:1", "", basic("dyndns", "old-password")); rec.Code != http.StatusOK {
+		t.Fatalf("old password before the change: %d", rec.Code)
+	}
+	creds.Set("router", "new-password")
+	if rec := h.do("198.51.0.10:1", "", basic("dyndns", "old-password")); rec.Code != http.StatusUnauthorized {
+		t.Errorf("old credentials after the change: %d, want 401", rec.Code)
+	}
+	if rec := h.do("198.51.0.10:1", "", basic("router", "new-password")); rec.Code != http.StatusOK {
+		t.Errorf("new credentials after the change: %d, want 200", rec.Code)
+	}
+}
+
+func TestBlockedClientStaysBlockedAfterReplacement(t *testing.T) {
+	h := newHarness(t, "")
+	creds := NewCredentials("dyndns", "old-password")
+	h.handler = Middleware(Config{Credentials: creds, Limiter: NewLimiter(h.clock.Now)},
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	for i := 0; i < MaxFailures; i++ {
+		h.do("198.51.0.10:1", "", basic("dyndns", fmt.Sprintf("guess-%d", i)))
+	}
+	creds.Set("dyndns", "new-password")
+	if rec := h.do("198.51.0.10:1", "", basic("dyndns", "new-password")); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("blocked client after the change: %d, want 429", rec.Code)
+	}
+}

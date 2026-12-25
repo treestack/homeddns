@@ -88,8 +88,30 @@ func optionText(value any) string {
 }
 
 // NewSettings returns the settings lookup: a non-empty option wins over
-// the environment, an empty or missing option falls through to it.
+// the environment, an empty or missing option falls through to it. A
+// secret setting without a direct value is read from the file named by its
+// <NAME>_FILE variant each time it is looked up.
 func NewSettings(options map[string]string, getenv func(string) string) provider.Settings {
+	direct := directLookup(options, getenv)
+	return func(name string) string {
+		if value := direct(name); value != "" {
+			return value
+		}
+		if isSecretName(name) {
+			if path := direct(fileSetting(name)); path != "" {
+				// A file that fails here was checked at startup.
+				if value, err := ReadSecretFile(path); err == nil {
+					return value
+				}
+			}
+		}
+		return ""
+	}
+}
+
+// directLookup reads a setting from the options, then the environment,
+// without resolving file variants.
+func directLookup(options map[string]string, getenv func(string) string) func(string) string {
 	return func(name string) string {
 		if value := options[name]; value != "" {
 			return value

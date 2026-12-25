@@ -65,11 +65,19 @@ The system SHALL support these settings with these defaults: `PORT` 8053, `DNS_T
 - **THEN** startup fails with an error naming `DNS_TTL`
 
 ### Requirement: Boolean settings
-Boolean settings SHALL be true for `true` or `1`, compared case-insensitively, and false otherwise.
+Boolean settings SHALL be true for `true` or `1` and false for `false`, `0` or an unset or empty value, compared case-insensitively. Any other value SHALL fail startup with an error naming the setting.
 
 #### Scenario: Upper-case true
 - **WHEN** `ALLOW_PRIVATE_IPS` is `TRUE`
 - **THEN** private addresses are accepted
+
+#### Scenario: Explicit false
+- **WHEN** `SSL` is `False`
+- **THEN** the server serves plain HTTP
+
+#### Scenario: Unknown value
+- **WHEN** `SSL` is `yes`
+- **THEN** startup fails with an error naming `SSL`
 
 ### Requirement: Domain normalisation
 `DOMAIN` SHALL be lower-cased and stripped of a trailing dot.
