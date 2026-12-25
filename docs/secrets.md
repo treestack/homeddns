@@ -45,7 +45,7 @@ With Docker Compose secrets:
 ```yaml
 services:
   homeddns:
-    image: ghcr.io/treestack/homeddns:0.5
+    image: ghcr.io/treestack/homeddns:0.6
     environment:
       AUTH_USERNAME: dyndns
       AUTH_PASSWORD_FILE: /run/secrets/homeddns_password

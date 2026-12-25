@@ -43,9 +43,9 @@ sha256sum --check --ignore-missing checksums.txt
 cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \
   --certificate-identity-regexp "$ID" --certificate-oidc-issuer "$ISSUER"
 
-cosign verify ghcr.io/treestack/homeddns:0.5.0 \
+cosign verify ghcr.io/treestack/homeddns:0.6.0 \
   --certificate-identity-regexp "$ID" --certificate-oidc-issuer "$ISSUER"
-cosign verify ghcr.io/treestack/homeddns-addon:0.5.0 \
+cosign verify ghcr.io/treestack/homeddns-addon:0.6.0 \
   --certificate-identity-regexp "$ID" --certificate-oidc-issuer "$ISSUER"
 ```
 
