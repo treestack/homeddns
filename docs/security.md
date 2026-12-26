@@ -16,13 +16,15 @@ Found a vulnerability? Please report it privately, see
 
 ## Failed logins
 
-Failed logins are counted per client address (see
+Failed logins are counted per client (see
 [Reaching HomeDDNS](reaching.md#client-address-behind-a-proxy): behind a
 trusted proxy, per real client, so one misconfigured router does not lock out
-the others). After 10 failures within a fixed 15-minute window, further
-requests from that address are answered with `429` and `Retry-After: 900`,
-even with the correct password, until the window ends. A successful login
-resets the count. The counters are kept in memory, so a restart clears them.
+the others). An IPv4 client is counted by its address, an IPv6 client by its
+/64 network, because one host can use any address in it. After 10 failures
+within a fixed 15-minute window, further requests from that client are
+answered with `429` and `Retry-After: 900`, even with the correct password,
+until the window ends. A successful login resets the count. The counters are
+kept in memory, at most 4096 clients, so a restart clears them.
 Each failed login and each blocked request is logged as a warning with the
 client address, never with the credentials they sent.
 

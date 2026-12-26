@@ -219,7 +219,7 @@ HomeDDNS with a NetworkPolicy.
 | `nohost` | 403 | hostname not in `ALLOWED_HOSTNAMES` |
 | `911` | 200 | invalid or non-public address, or DNS provider error (then with addresses) |
 | — | 401 | missing or wrong credentials |
-| — | 429 | 10 failed logins from this client within 15 minutes; `Retry-After: 900` |
+| — | 429 | 10 failed logins from this client (IPv6: its /64) within 15 minutes; `Retry-After: 900` |
 | — | 405 | method other than GET |
 
 The path style endpoint answers only the status word, without addresses.
