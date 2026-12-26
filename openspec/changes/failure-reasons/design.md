@@ -73,4 +73,4 @@ The upsert loop builds a `RecordOutcome{Type, Addr, Result}` for each address: `
 
 ## Open Questions
 
-- netcup's status code for an unknown domain in `infoDnsRecords`. If the CCP API documentation gives a stable code during implementation, map it to `zone_not_found`; otherwise it stays `provider_error`. Either outcome fits the specs, which require only credentials and rate-limit classification for netcup.
+- netcup's status code for an unknown domain in `infoDnsRecords`. **Resolved during implementation:** the CCP API documentation (`ccp.netcup.net/run/webservice/servers/endpoint.php`) lists no status codes at all, only an example (`2011`). An unknown domain therefore stays `provider_error`. Matching on the message text was rejected as too fragile. The 4013 rate limit is mapped from observed API behaviour, as before.

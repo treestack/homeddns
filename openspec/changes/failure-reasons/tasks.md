@@ -7,9 +7,9 @@
 
 ## 2. Providers mark their failures
 
-- [ ] 2.1 netcup: mark `login` errors as `credentials_rejected` and status 4013 as `rate_limited`; check the CCP docs for an unknown-domain code (design: Open Questions). Verify with fake-API tests for a rejected login and a 4013 answer, and that the retry on a rejected session still works.
-- [ ] 2.2 Route53: mark the AWS error codes from the spec and the missing hosted zone through `smithy.APIError`, then run `go mod tidy`. Verify with fake-API tests for `AccessDenied`, `Throttling` and no matching zone.
-- [ ] 2.3 Cloudflare: mark 401/403, 429 and the missing zone. Verify with fake-API tests for each.
+- [x] 2.1 netcup: mark `login` errors as `credentials_rejected` and status 4013 as `rate_limited`; check the CCP docs for an unknown-domain code (design: Open Questions). Verify with fake-API tests for a rejected login and a 4013 answer, and that the retry on a rejected session still works.
+- [x] 2.2 Route53: mark the AWS error codes from the spec and the missing hosted zone through `smithy.APIError`, then run `go mod tidy`. Verify with fake-API tests for `AccessDenied`, `Throttling` and no matching zone.
+- [x] 2.3 Cloudflare: mark 401/403, 429 and the missing zone. Verify with fake-API tests for each.
 
 ## 3. Recording failures
 

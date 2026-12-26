@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/route53"
 	"github.com/aws/aws-sdk-go-v2/service/route53/types"
+	"github.com/aws/smithy-go"
 
 	"github.com/treestack/homeddns/internal/provider"
 )
@@ -118,7 +119,7 @@ func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 	for {
 		out, err := c.api.ListHostedZones(ctx, input)
 		if err != nil {
-			return "", fmt.Errorf("route53 list hosted zones for %s: %w", name, err)
+			return "", classify(fmt.Errorf("route53 list hosted zones for %s: %w", name, err))
 		}
 		for _, zone := range out.HostedZones {
 			if zone.Config != nil && zone.Config.PrivateZone {
@@ -135,7 +136,7 @@ func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 		input = &route53.ListHostedZonesInput{Marker: out.NextMarker}
 	}
 	if bestID == "" {
-		return "", fmt.Errorf("route53: no public hosted zone for %s", name)
+		return "", provider.Failure(provider.ZoneNotFound, fmt.Errorf("route53: no public hosted zone for %s", name))
 	}
 
 	c.mu.Lock()
@@ -290,5 +291,23 @@ func wrap(op, name, recordType string, err error) error {
 	if errors.Is(err, provider.ErrNotFound) {
 		return err
 	}
-	return fmt.Errorf("route53 %s %s record of %s: %w", op, recordType, name, err)
+	return classify(fmt.Errorf("route53 %s %s record of %s: %w", op, recordType, name, err))
+}
+
+// classify marks AWS errors whose code tells the reason of the failure.
+func classify(err error) error {
+	var apiErr smithy.APIError
+	if !errors.As(err, &apiErr) {
+		return err
+	}
+	switch apiErr.ErrorCode() {
+	case "AccessDenied", "AccessDeniedException", "InvalidClientTokenId", "SignatureDoesNotMatch",
+		"UnrecognizedClientException", "ExpiredToken", "ExpiredTokenException":
+		return provider.Failure(provider.CredentialsRejected, err)
+	case "Throttling", "ThrottlingException", "PriorRequestNotComplete":
+		return provider.Failure(provider.RateLimited, err)
+	case "NoSuchHostedZone":
+		return provider.Failure(provider.ZoneNotFound, err)
+	}
+	return err
 }

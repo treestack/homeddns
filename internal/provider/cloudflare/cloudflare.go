@@ -162,14 +162,21 @@ func (c *Client) call(ctx context.Context, method, path string, query url.Values
 }
 
 func responseError(status int, errs []apiError) error {
-	if len(errs) == 0 {
-		return fmt.Errorf("HTTP %d", status)
+	err := fmt.Errorf("HTTP %d", status)
+	if len(errs) > 0 {
+		parts := make([]string, len(errs))
+		for i, e := range errs {
+			parts[i] = fmt.Sprintf("%d %s", e.Code, e.Message)
+		}
+		err = fmt.Errorf("HTTP %d: %s", status, strings.Join(parts, "; "))
 	}
-	parts := make([]string, len(errs))
-	for i, e := range errs {
-		parts[i] = fmt.Sprintf("%d %s", e.Code, e.Message)
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return provider.Failure(provider.CredentialsRejected, err)
+	case http.StatusTooManyRequests:
+		return provider.Failure(provider.RateLimited, err)
 	}
-	return fmt.Errorf("HTTP %d: %s", status, strings.Join(parts, "; "))
+	return err
 }
 
 // normalizeName is the form used for comparisons: lower case, no trailing dot.
@@ -213,7 +220,7 @@ func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("cloudflare: no zone for %s", name)
+	return "", provider.Failure(provider.ZoneNotFound, fmt.Errorf("cloudflare: no zone for %s", name))
 }
 
 // records returns every record with exactly this name and type.
