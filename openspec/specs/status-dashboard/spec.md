@@ -52,3 +52,14 @@ The status page SHALL load no external resources and run no scripts. It SHALL be
 #### Scenario: Security headers
 - **WHEN** an authenticated client sends `GET /status`
 - **THEN** the response has `Cache-Control: no-store` and a `Content-Security-Policy` containing `default-src 'none'` and `frame-ancestors 'none'`
+
+### Requirement: Version on the status page
+The status page SHALL show the version of the running server, the same value `homeddns version` prints. The version SHALL NOT appear on `/health` or on responses to unauthenticated requests.
+
+#### Scenario: Version shown
+- **WHEN** a server built as version `0.6.1` serves `GET /status` to an authenticated client
+- **THEN** the page contains `Version 0.6.1`
+
+#### Scenario: Not on the health endpoint
+- **WHEN** a client sends `GET /health`
+- **THEN** the response body is `OK` and contains no version
