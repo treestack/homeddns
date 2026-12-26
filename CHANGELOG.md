@@ -7,6 +7,8 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-26
+
 ### Added
 
 - Documentation: logging in to the status page with Keycloak through
@@ -107,7 +109,8 @@ version may contain breaking changes.
 - `homeddns update` for one-off updates from the command line.
 - Static binaries, signed container images, SBOMs and checksums.
 
-[Unreleased]: https://github.com/treestack/homeddns/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/treestack/homeddns/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/treestack/homeddns/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/treestack/homeddns/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/treestack/homeddns/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/treestack/homeddns/compare/v0.3.0...v0.4.0
