@@ -11,6 +11,15 @@ version may contain breaking changes.
 
 - The status page shows the running HomeDDNS version in its footer.
 
+### Removed
+
+- **Breaking:** the netcup provider no longer reads
+  `~/.homeddns/netcup_credentials`. Set `NETCUP_CUSTOMER_NUMBER`,
+  `NETCUP_API_KEY` and `NETCUP_API_PASSWORD`, or put each value in a file and
+  name it with the matching `_FILE` setting (for example
+  `NETCUP_API_KEY_FILE=/run/secrets/netcup_api_key`). Without them, the server
+  stops at startup with an error naming the settings.
+
 ## [0.6.1] - 2026-12-26
 
 ### Added

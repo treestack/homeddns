@@ -26,8 +26,6 @@ func settingsFrom(vars map[string]string) provider.Settings {
 }
 
 func TestNetcupCredentialsFromFiles(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", t.TempDir()) // no ~/.homeddns/netcup_credentials
 	vars := map[string]string{
 		"NETCUP_CUSTOMER_NUMBER_FILE": secretFile(t, "12345"),
 		"NETCUP_API_KEY_FILE":         secretFile(t, "key"),
