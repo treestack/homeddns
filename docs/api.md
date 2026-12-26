@@ -356,14 +356,15 @@ namespace Prometheus runs in.
 | `nochg <addresses>` | 200 | records already had these addresses |
 | `notfqdn` | 200 | hostname missing or invalid |
 | `nohost` | 403 | hostname not in `ALLOWED_HOSTNAMES` |
-| `911` | 200 | invalid or non-public address, or DNS provider error (then with addresses) |
+| `911` | 200 | invalid or non-public address, or DNS provider error (then with addresses); `/status` shows the reason |
 | — | 401 | missing or wrong credentials |
 | — | 429 | 10 failed logins from this client (IPv6: its /64) within 15 minutes; `Retry-After: 900` |
 | — | 405 | method other than GET |
 
 The path style endpoint answers only the status word, without addresses.
 If a dual-stack update changes one record and fails on the other, the
-answer is `911` so the client retries; the log names both records.
+answer is `911` so the client retries; the log names both records and the
+status page shows [why the update failed](#why-an-update-failed).
 
 ## Command line
 

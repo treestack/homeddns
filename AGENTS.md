@@ -12,16 +12,19 @@ Assistant add-on and Kubernetes manifests.
 
 ## Layout
 
-- `main.go`, `selfupdate.go`: CLI (`server`, `update`, `version`, help).
+- `main.go`, `selfupdate.go`, `health.go`: CLI (`server`, `update`,
+  `health`, `version`, help).
 - `internal/config`: settings from the environment and the Home Assistant
   options file.
 - `internal/server`, `internal/update`, `internal/auth`, `internal/clientip`,
   `internal/hostname`, `internal/logging`: HTTP endpoints and update logic.
+- `internal/status`: the in-memory update history behind `/status`;
+  `internal/metrics`: counters and the hand-written Prometheus output.
 - `internal/provider`: the `Provider` interface and registry;
   `internal/provider/<name>/` per provider; `providertest` holds the
   contract tests and a fake provider.
 - `homeddns/` + `repository.yaml` + `Dockerfile.addon`: Home Assistant add-on.
-- `deploy/kubernetes`: kustomize base and overlays.
+- `deploy/kubernetes`: kustomize base, overlays and optional components.
 - `openspec/specs/`: the specification of every capability (source of truth
   for behaviour); `openspec/changes/`: work in progress and the archive.
   Don't read `openspec/changes/archive/` by default: it is history, and

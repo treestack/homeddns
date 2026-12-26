@@ -84,7 +84,8 @@ answered with `911` and change nothing.
   [Reaching HomeDDNS](reaching.md#client-address-behind-a-proxy)).
 
 Unless `ALLOW_PRIVATE_IPS=true`, addresses that cannot be public DynDNS
-targets are rejected with `911` and a warning in the log: loopback,
+targets are rejected with `911`, a warning in the log and the reason on the
+status page: loopback,
 unspecified, multicast, link-local, private (RFC 1918, `fc00::/7`), CGNAT
 (`100.64.0.0/10`) and the documentation ranges (`192.0.2.0/24`,
 `198.51.100.0/24`, `203.0.113.0/24`, `2001:db8::/32`, `3fff::/20`).
@@ -97,7 +98,8 @@ requested value, nothing is sent to the provider and the answer is `nochg`.
 
 If one record of a dual-stack request is changed and the other fails, the
 answer is `911` so the router retries. The changed record is not rolled back;
-the log names both records.
+the log names both records, and the status page shows the changed record's
+new address and which record failed.
 
 ## Stale record cleanup
 
