@@ -17,6 +17,7 @@ import (
 
 	"github.com/treestack/homeddns/internal/config"
 	"github.com/treestack/homeddns/internal/logging"
+	"github.com/treestack/homeddns/internal/metrics"
 	"github.com/treestack/homeddns/internal/provider"
 	_ "github.com/treestack/homeddns/internal/provider/cloudflare" // registers cloudflare
 	_ "github.com/treestack/homeddns/internal/provider/netcup"     // registers netcup_ccp
@@ -40,6 +41,7 @@ Usage:
 Commands:
   server    Run the DynDNS server (default)
   update    Update a record with this machine's public address
+  health    Check that the local server answers
   version   Print the version
   help      Show help for a command
 
@@ -101,6 +103,8 @@ func printHelp(w io.Writer, command string) error {
 		help = updateUsage
 	case "version":
 		help = versionUsage
+	case "health":
+		help = healthUsage
 	default:
 		return usageError{fmt.Sprintf("unknown command %q", command)}
 	}
@@ -202,6 +206,8 @@ func run(e env, args []string) error {
 		return runServer(e, rest)
 	case "update":
 		return runUpdate(e, rest)
+	case "health":
+		return runHealth(e, rest)
 	default:
 		return usageError{fmt.Sprintf("unknown command %q", command)}
 	}
@@ -248,10 +254,6 @@ func runServer(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	p, credentials, err := withSecretReload(e.ctx, e.registry, cfg, p)
-	if err != nil {
-		return err
-	}
 	slog.Info("starting HomeDDNS", "version", version)
 	return serve(e.ctx, server.Config{
 		Port:             cfg.Port,
@@ -260,9 +262,10 @@ func runServer(e env, args []string) error {
 		KeyFile:          cfg.KeyFile,
 		Username:         cfg.Username,
 		Password:         cfg.Password,
-		Credentials:      credentials,
 		TrustedProxies:   cfg.TrustedProxies,
 		StatusUserHeader: cfg.StatusUserHeader,
+		Version:          version,
+		Metrics:          metrics.New(),
 		Service: &update.Service{
 			Provider:           p,
 			Domain:             cfg.Domain,

@@ -7,29 +7,22 @@ Manages DNS records of domains hosted at netcup through the netcup CCP JSON API,
 ## Requirements
 
 ### Requirement: Credentials from settings
-The provider SHALL read `NETCUP_CUSTOMER_NUMBER`, `NETCUP_API_KEY` and `NETCUP_API_PASSWORD` from the settings lookup.
+The provider SHALL read `NETCUP_CUSTOMER_NUMBER`, `NETCUP_API_KEY` and `NETCUP_API_PASSWORD` from the settings lookup, which resolves their `_FILE` variants, and from nowhere else.
 
 #### Scenario: All credentials set
 - **WHEN** all three settings are set
-- **THEN** the provider is created and no credentials file is read
+- **THEN** the provider is created
 
-### Requirement: Credentials file fallback
-Credentials missing from the settings SHALL be filled from `~/.homeddns/netcup_credentials`, a file of `key = value` lines with the keys `customer_number`, `api_key` and `api_password`. Blank lines and lines starting with `#` SHALL be ignored; any other line that is not a known key SHALL be an error naming the file and line.
-
-#### Scenario: Partial settings completed from file
-- **WHEN** only `NETCUP_CUSTOMER_NUMBER` is set and the file contains `api_key` and `api_password`
-- **THEN** the provider uses the customer number from the settings and the other two values from the file
-
-#### Scenario: Unknown key in file
-- **WHEN** line 3 of the file is `apikey = abc`
-- **THEN** creating the provider fails with an error naming the file and line 3
+#### Scenario: Credentials file ignored
+- **WHEN** only `NETCUP_CUSTOMER_NUMBER` is set and `~/.homeddns/netcup_credentials` contains `api_key` and `api_password`
+- **THEN** creating the provider fails because the API key and password are missing
 
 ### Requirement: Incomplete credentials fail startup
-If any credential is still missing after the settings and the file are consulted, creating the provider SHALL fail with an error that names the three settings and the file path. Credential values SHALL NOT appear in the error.
+If any of the three credentials is missing from the settings, creating the provider SHALL fail with an error that names the three settings and mentions their `_FILE` variants. Credential values SHALL NOT appear in the error.
 
 #### Scenario: No credentials anywhere
-- **WHEN** none of the settings are set and the file does not exist
-- **THEN** startup fails with an error naming `NETCUP_CUSTOMER_NUMBER`, `NETCUP_API_KEY`, `NETCUP_API_PASSWORD` and `~/.homeddns/netcup_credentials`
+- **WHEN** none of the settings are set
+- **THEN** startup fails with an error naming `NETCUP_CUSTOMER_NUMBER`, `NETCUP_API_KEY`, `NETCUP_API_PASSWORD` and `_FILE`
 
 ### Requirement: Shared API session
 The provider SHALL log in once and reuse the API session for subsequent calls. A session unused for more than 10 minutes SHALL be replaced by a new login before its next use. Concurrent requests SHALL NOT cause more than one login at a time. A request waiting for another request's use of the session SHALL stop waiting when its time limit runs out and fail with a timeout error.

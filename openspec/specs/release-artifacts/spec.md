@@ -85,3 +85,10 @@ Each release SHALL also publish `ghcr.io/treestack/homeddns-addon` for linux/amd
 #### Scenario: Verify the add-on image
 - **WHEN** a user runs `cosign verify` on `ghcr.io/treestack/homeddns-addon:0.2.0` with the release workflow identity and the GitHub OIDC issuer
 - **THEN** the verification succeeds
+
+### Requirement: Container health check
+The release container image SHALL declare a Docker health check that runs `homeddns health`. The Home Assistant add-on image needs none.
+
+#### Scenario: Docker reports health
+- **WHEN** a user runs the release image with valid settings and the server has started
+- **THEN** `docker ps` shows the container as healthy

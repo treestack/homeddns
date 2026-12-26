@@ -27,7 +27,8 @@ Open `https://dyndns.example.com/status` in a browser and log in with the
 update credentials. It lists every hostname updated since the server
 started: its current addresses, whether the last update changed the
 records, was already up to date or failed, and when the hostname was last
-updated and last changed. The page refreshes every minute.
+updated and last changed. The page refreshes every minute; its footer shows
+the running HomeDDNS version.
 
 The history is kept in memory only: after a restart the page is empty until
 each router sends its next update. Requests rejected before reaching the
@@ -41,6 +42,34 @@ status and the update time. `GET` and `HEAD` work; other methods get `405`.
 The page is self-contained: it loads nothing external, runs no script, and is
 sent with `Cache-Control: no-store` and a Content-Security-Policy that forbids
 scripts and framing.
+
+Scripts and monitoring tools (Uptime Kuma, a Home Assistant `rest` sensor)
+can ask for the same data as JSON with `Accept: application/json`; browsers
+always get the page:
+
+```sh
+curl -u dyndns:secret -H 'Accept: application/json' https://dyndns.example.com/status
+```
+
+```json
+{
+  "version": "0.7.0",
+  "started": "2026-12-26T11:00:00Z",
+  "hostnames": [
+    {
+      "hostname": "home.example.com",
+      "status": "good",
+      "addresses": ["198.51.0.10", "2a01:4f8:1:2::10"],
+      "last_update": "2026-12-26T12:00:00Z",
+      "last_change": "2026-12-26T12:00:00Z"
+    }
+  ]
+}
+```
+
+`status` is the word of the last update (`good`, `nochg` or `911`), times are
+UTC, and `last_change` is `null` until a change was seen since the server
+started.
 
 ### Behind an authenticating proxy
 
@@ -236,7 +265,63 @@ Then check that opening `/status` in a private window takes you to the
 proxy's login page. Every address in `TRUSTED_PROXIES` can claim any user
 on `/status`, so keep it to the proxy: if it is the whole pod network, any
 pod in the cluster can reach the page. Narrow it or restrict access to
-HomeDDNS with a NetworkPolicy.
+HomeDDNS with the [NetworkPolicy component](installation.md#networkpolicy).
+
+## Metrics
+
+`GET /metrics` answers the [Prometheus text
+format](https://prometheus.io/docs/instrumenting/exposition_formats/) and needs
+the update credentials (Basic Auth; the proxy login of the status page does
+not apply). The counters start at zero when the server starts.
+
+| Metric | Type | Meaning |
+|---|---|---|
+| `homeddns_last_update_timestamp_seconds{hostname}` | gauge | last update request of the hostname, Unix time |
+| `homeddns_last_update_success{hostname}` | gauge | `1` after `good` or `nochg`, `0` after `911` |
+| `homeddns_last_change_timestamp_seconds{hostname}` | gauge | last record change; absent until one was seen |
+| `homeddns_updates_total{result}` | counter | update responses by word: `good`, `nochg`, `notfqdn`, `nohost`, `911` |
+| `homeddns_failed_logins_total` | counter | failed logins |
+| `homeddns_blocked_requests_total` | counter | requests answered with `429` |
+| `homeddns_build_info{version}` | gauge | always `1`; the version as `homeddns version` prints it |
+| `homeddns_start_time_seconds` | gauge | server start, Unix time |
+
+The per-hostname series cover the hostnames on the status page, so they
+start empty after a restart and appear with each router's next update.
+
+A scrape configuration and an alert for a router that has gone quiet or
+whose last update failed:
+
+```yaml
+# prometheus.yml
+scrape_configs:
+  - job_name: homeddns
+    scheme: https
+    basic_auth:
+      username: dyndns
+      password_file: /etc/prometheus/homeddns-password
+    static_configs:
+      - targets: [dyndns.example.com]
+---
+# rules.yml
+groups:
+  - name: homeddns
+    rules:
+      - alert: DynDNSRouterSilent
+        expr: time() - homeddns_last_update_timestamp_seconds > 6 * 3600
+        for: 15m
+        annotations:
+          summary: "{{ $labels.hostname }} has not sent an update for 6 hours"
+      - alert: DynDNSUpdateFailing
+        expr: homeddns_last_update_success == 0
+        for: 30m
+        annotations:
+          summary: "The last update of {{ $labels.hostname }} failed"
+```
+
+Failed scrapes count as failed logins, so a wrong password in the scrape
+configuration blocks Prometheus's address like any other client. With the
+[NetworkPolicy component](installation.md#networkpolicy), also allow the
+namespace Prometheus runs in.
 
 ## Responses
 
@@ -262,6 +347,7 @@ homeddns                                  # same as "homeddns server"
 homeddns server [--port N]                # run the DynDNS server
 homeddns update <hostname> [--type A|AAAA] # set a record to this machine's public address
 homeddns version                          # print the version
+homeddns health [--port N]                # check that the local server answers
 homeddns --list-providers                 # list the providers in this build
 homeddns --help                           # show the commands and options
 homeddns help update                      # show help for one command (also: update --help)
@@ -277,3 +363,10 @@ provider's settings but not `AUTH_USERNAME` and `AUTH_PASSWORD`. The lookup of
 the public address has to finish within 30 seconds, rejects an answer that is
 not a single address of the requested family, and changes no record when it
 fails. `--type` accepts only `A` and `AAAA`.
+
+`health` requests `/health` from the server on the same host, at `--port`,
+`PORT` or 8053, over HTTPS when `SSL=true`, and exits with status 0 if it
+answers 200 within 5 seconds, otherwise 1 with the reason on stderr. It reads
+no other settings, so it needs neither credentials nor provider settings, and
+it accepts the server's certificate even though it is issued for the public
+name. The container image uses it as its health check.

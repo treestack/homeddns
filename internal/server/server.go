@@ -16,6 +16,7 @@ import (
 
 	"github.com/treestack/homeddns/internal/auth"
 	"github.com/treestack/homeddns/internal/clientip"
+	"github.com/treestack/homeddns/internal/metrics"
 	"github.com/treestack/homeddns/internal/update"
 )
 
@@ -36,14 +37,15 @@ type Config struct {
 	CertFile string
 	KeyFile  string
 
-	Username string
-	Password string
-	// Credentials, if set, replaces Username and Password and can be
-	// replaced while the server runs.
-	Credentials    *auth.Credentials
+	Username       string
+	Password       string
 	TrustedProxies []netip.Prefix
 	// StatusUserHeader authenticates /status requests from trusted proxies.
 	StatusUserHeader string
+	// Version is shown on the status page and in the metrics.
+	Version string
+	// Metrics, if set, counts update results and logins for /metrics.
+	Metrics *metrics.Counters
 
 	// Service applies updates; its Provider is closed when Run returns.
 	Service *update.Service
@@ -55,11 +57,11 @@ func Handler(config Config) http.Handler {
 	// One limiter for both update endpoints, so guesses count together.
 	limiter := auth.NewLimiter(time.Now)
 	authConfig := auth.Config{
-		Username:    config.Username,
-		Password:    config.Password,
-		Credentials: config.Credentials,
-		Resolver:    resolver,
-		Limiter:     limiter,
+		Username: config.Username,
+		Password: config.Password,
+		Resolver: resolver,
+		Limiter:  limiter,
+		Metrics:  config.Metrics,
 	}
 	protect := func(h http.Handler) http.Handler { return auth.Middleware(authConfig, h) }
 	// Only the status page honours the proxy user header.
@@ -72,18 +74,19 @@ func Handler(config Config) http.Handler {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "OK")
 	})
-	mux.Handle("/status", auth.Middleware(statusAuth, statusHandler(config.Service.Status, time.Now)))
-	standard := protect(updateHandler(config.Service, resolver, true))
+	mux.Handle("/status", auth.Middleware(statusAuth, statusHandler(config.Service.Status, config.Version, time.Now)))
+	mux.Handle("/metrics", protect(metricsHandler(config.Metrics, config.Service.Status, config.Version, time.Now())))
+	standard := protect(updateHandler(config.Service, config.Metrics, resolver, true))
 	mux.Handle("/nic/update", standard)
 	mux.Handle("/nic/update/", standard) // trailing slash, as some routers send it
-	mux.Handle("/", protect(updateHandler(config.Service, resolver, false)))
+	mux.Handle("/", protect(updateHandler(config.Service, config.Metrics, resolver, false)))
 	return mux
 }
 
 // updateHandler serves one endpoint kind: the standard /nic/update
 // endpoint (hostname in the query, addresses in the response) or the path
 // endpoint (hostname is the path, status word only).
-func updateHandler(service *update.Service, resolver clientip.Resolver, standard bool) http.Handler {
+func updateHandler(service *update.Service, counters *metrics.Counters, resolver clientip.Resolver, standard bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "405 Method Not Allowed", http.StatusMethodNotAllowed)
@@ -99,6 +102,7 @@ func updateHandler(service *update.Service, resolver clientip.Resolver, standard
 		in.Client, in.ClientErr = resolver.Resolve(r)
 
 		result := service.Apply(r.Context(), in)
+		counters.Update(string(result.Status))
 		writeResult(w, result, standard)
 	})
 }

@@ -7,4 +7,8 @@ COPY ${TARGETPLATFORM}/homeddns /homeddns
 
 USER nonroot:nonroot
 EXPOSE 8053
+# Exec form: distroless has no shell. Reads PORT and SSL, so set the port
+# with PORT rather than "server --port".
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+  CMD ["/homeddns", "health"]
 ENTRYPOINT ["/homeddns"]

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/logging"
+	"github.com/treestack/homeddns/internal/metrics"
 	"github.com/treestack/homeddns/internal/provider"
 	"github.com/treestack/homeddns/internal/provider/providertest"
 	"github.com/treestack/homeddns/internal/status"
@@ -412,7 +414,7 @@ func TestStatusPageEscapesHostnames(t *testing.T) {
 	store := status.New(nil)
 	store.Record("<b>x</b>.example.com", status.Good, nil)
 	rec := httptest.NewRecorder()
-	statusHandler(store, time.Now).ServeHTTP(rec, httptest.NewRequest("GET", "/status", nil))
+	statusHandler(store, "", time.Now).ServeHTTP(rec, httptest.NewRequest("GET", "/status", nil))
 	if strings.Contains(rec.Body.String(), "<b>x</b>") {
 		t.Fatal("hostname not escaped")
 	}
@@ -426,6 +428,215 @@ func TestAgo(t *testing.T) {
 	} {
 		if got := ago(now, now.Add(-d)); got != want {
 			t.Errorf("ago(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+func TestStatusPageShowsVersion(t *testing.T) {
+	rec := httptest.NewRecorder()
+	statusHandler(status.New(nil), "0.6.1", time.Now).ServeHTTP(rec, httptest.NewRequest("GET", "/status", nil))
+	if !strings.Contains(rec.Body.String(), "Version 0.6.1") {
+		t.Fatalf("version missing from status page:\n%s", rec.Body.String())
+	}
+}
+
+func TestHealthShowsNoVersion(t *testing.T) {
+	config := testConfig(providertest.NewFake(), "")
+	config.Version = "0.6.1"
+	rec := httptest.NewRecorder()
+	Handler(config).ServeHTTP(rec, httptest.NewRequest("GET", "/health", nil))
+	if body := rec.Body.String(); body != "OK\n" {
+		t.Fatalf("/health body = %q, want %q", body, "OK\n")
+	}
+}
+
+func metricsConfig(t *testing.T) (Config, *providertest.Fake) {
+	t.Helper()
+	quietLogs(t)
+	fake := providertest.NewFake()
+	config := testConfig(fake, "home.example.com")
+	config.Service.Status = status.New(nil)
+	config.Metrics = metrics.New()
+	config.Version = "0.6.1"
+	config.StatusUserHeader = "Remote-User"
+	return config, fake
+}
+
+func TestMetricsEndpoint(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+
+	resp := call(handler, "GET", "/metrics", "198.51.0.99:4711", true)
+	if resp.code != 200 || resp.header.Get("Content-Type") != metrics.ContentType {
+		t.Fatalf("status = %d, Content-Type = %q", resp.code, resp.header.Get("Content-Type"))
+	}
+	if !strings.Contains(resp.body, `homeddns_build_info{version="0.6.1"} 1`) {
+		t.Errorf("build info missing:\n%s", resp.body)
+	}
+	if resp := call(handler, "HEAD", "/metrics", "198.51.0.99:4711", true); resp.code != 200 {
+		t.Errorf("HEAD /metrics = %d, want 200", resp.code)
+	}
+	if resp := call(handler, "POST", "/metrics", "198.51.0.99:4711", true); resp.code != 405 {
+		t.Errorf("POST /metrics = %d, want 405", resp.code)
+	}
+	if resp := call(handler, "GET", "/metrics", "198.51.0.99:4711", false); resp.code != 401 {
+		t.Errorf("GET /metrics without credentials = %d, want 401", resp.code)
+	}
+	req := httptest.NewRequest("GET", "/metrics", nil)
+	req.RemoteAddr = "10.0.0.2:4711"
+	req.Header.Set("Remote-User", "alice")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != 401 {
+		t.Errorf("/metrics with proxy user header = %d, want 401", rec.Code)
+	}
+}
+
+func TestMetricsCountUpdatesAndLogins(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	const client = "198.51.0.99:4711"
+
+	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", client, true)
+	call(handler, "GET", "/nic/update?hostname=other.example.com&myip=198.51.0.10", client, true)
+	call(handler, "GET", "/other.example.com?myip=198.51.0.10", client, true)
+	call(handler, "POST", "/nic/update?hostname=home.example.com", client, true) // 405: not counted
+	req := httptest.NewRequest("GET", "/nic/update?hostname=home.example.com", nil)
+	req.RemoteAddr = client
+	req.SetBasicAuth("dyndns", "wrong") // 401: a failed login, not an update
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+
+	body := call(handler, "GET", "/metrics", client, true).body
+	for _, line := range []string{
+		`homeddns_updates_total{result="good"} 1`,
+		`homeddns_updates_total{result="nohost"} 2`,
+		`homeddns_updates_total{result="911"} 0`,
+		"homeddns_failed_logins_total 1",
+		"homeddns_blocked_requests_total 0",
+		`homeddns_last_update_success{hostname="home.example.com"} 1`,
+	} {
+		if !strings.Contains(body, line+"\n") {
+			t.Errorf("missing %q in:\n%s", line, body)
+		}
+	}
+}
+
+func TestMetricsCountBlockedRequests(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	for i := 0; i < 11; i++ {
+		req := httptest.NewRequest("GET", "/nic/update?hostname=home.example.com", nil)
+		req.RemoteAddr = "198.51.0.50:1"
+		req.SetBasicAuth("dyndns", "wrong")
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	body := call(handler, "GET", "/metrics", "198.51.0.99:4711", true).body
+	if !strings.Contains(body, "homeddns_failed_logins_total 10\n") || !strings.Contains(body, "homeddns_blocked_requests_total 1\n") {
+		t.Errorf("login counters wrong:\n%s", body)
+	}
+	if !strings.Contains(body, `homeddns_updates_total{result="nohost"} 0`+"\n") {
+		t.Errorf("rejected requests counted as updates:\n%s", body)
+	}
+}
+
+func statusRequest(t *testing.T, handler http.Handler, accept string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest("GET", "/status", nil)
+	req.RemoteAddr = "198.51.0.99:4711"
+	req.SetBasicAuth("dyndns", "pw")
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+type statusJSONDoc struct {
+	Version   string `json:"version"`
+	Started   string `json:"started"`
+	Hostnames []struct {
+		Hostname   string   `json:"hostname"`
+		Status     string   `json:"status"`
+		Addresses  []string `json:"addresses"`
+		LastUpdate string   `json:"last_update"`
+		LastChange *string  `json:"last_change"`
+	} `json:"hostnames"`
+}
+
+func TestStatusJSON(t *testing.T) {
+	config, fake := metricsConfig(t)
+	config.Service.Allowlist = nil
+	handler := Handler(config)
+	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", "198.51.0.99:4711", true)
+	// A second nochg-only hostname: the record already exists with this address.
+	if _, err := fake.Upsert(context.Background(), "example.com", provider.Record{Name: "quiet.example.com", Type: "A", Value: "198.51.0.20", TTL: 60}); err != nil {
+		t.Fatal(err)
+	}
+	call(handler, "GET", "/nic/update?hostname=quiet.example.com&myip=198.51.0.20", "198.51.0.99:4711", true)
+
+	rec := statusRequest(t, handler, "application/json")
+	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("status = %d, Content-Type = %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if rec.Header().Get("Vary") != "Accept" || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("Vary = %q, Cache-Control = %q", rec.Header().Get("Vary"), rec.Header().Get("Cache-Control"))
+	}
+	var doc statusJSONDoc
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, rec.Body.String())
+	}
+	if doc.Version != "0.6.1" || !strings.HasSuffix(doc.Started, "Z") || len(doc.Hostnames) != 2 {
+		t.Fatalf("unexpected document: %+v", doc)
+	}
+	home, quiet := doc.Hostnames[0], doc.Hostnames[1]
+	if home.Hostname != "home.example.com" || home.Status != "good" || len(home.Addresses) != 1 || home.Addresses[0] != "198.51.0.10" {
+		t.Errorf("home entry = %+v", home)
+	}
+	if home.LastChange == nil || !strings.HasSuffix(home.LastUpdate, "Z") {
+		t.Errorf("home times = %q, %v", home.LastUpdate, home.LastChange)
+	}
+	if quiet.Hostname != "quiet.example.com" || quiet.Status != "nochg" || quiet.LastChange != nil {
+		t.Errorf("quiet entry = %+v", quiet)
+	}
+	if strings.Contains(doc.Started, ".") || strings.Contains(home.LastUpdate, ".") {
+		t.Errorf("times not in whole seconds: %q, %q", doc.Started, home.LastUpdate)
+	}
+	if !strings.Contains(rec.Body.String(), `"last_change":null`) {
+		t.Errorf("last_change not null: %s", rec.Body.String())
+	}
+}
+
+func TestStatusJSONEmpty(t *testing.T) {
+	config, _ := metricsConfig(t)
+	rec := statusRequest(t, Handler(config), "application/json")
+	if !strings.Contains(rec.Body.String(), `"hostnames":[]`) {
+		t.Fatalf("empty history not an empty list: %s", rec.Body.String())
+	}
+}
+
+func TestStatusNegotiation(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	tests := []struct {
+		accept string
+		json   bool
+	}{
+		{"", false},
+		{"text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8", false},
+		{"*/*", false},
+		{"application/json", true},
+		{"Application/JSON; charset=utf-8", true},
+		{"application/json, text/plain", true},
+	}
+	for _, test := range tests {
+		rec := statusRequest(t, handler, test.accept)
+		gotJSON := strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json")
+		if gotJSON != test.json {
+			t.Errorf("Accept %q: JSON = %v, want %v", test.accept, gotJSON, test.json)
+		}
+		if rec.Header().Get("Vary") != "Accept" {
+			t.Errorf("Accept %q: Vary = %q", test.accept, rec.Header().Get("Vary"))
 		}
 	}
 }

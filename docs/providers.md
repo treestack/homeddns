@@ -15,13 +15,9 @@ Your domain's DNS zone must be managed in the netcup CCP.
 | `NETCUP_API_KEY` | API key |
 | `NETCUP_API_PASSWORD` | API password |
 
-Missing values are read from `~/.homeddns/netcup_credentials`:
-
-```ini
-customer_number = 12345
-api_key = ...
-api_password = ...
-```
+To keep them out of the environment, give each in a file with
+`NETCUP_CUSTOMER_NUMBER_FILE`, `NETCUP_API_KEY_FILE` and
+`NETCUP_API_PASSWORD_FILE` (see [Secrets](secrets.md)).
 
 netcup sets TTLs per zone, so `DNS_TTL` has no effect with this provider.
 

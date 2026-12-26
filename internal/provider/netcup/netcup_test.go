@@ -22,21 +22,7 @@ func settings(values map[string]string) provider.Settings {
 	return func(name string) string { return values[name] }
 }
 
-func withHome(t *testing.T, fileContent string) string {
-	t.Helper()
-	home := t.TempDir()
-	if fileContent != "" {
-		os.MkdirAll(filepath.Join(home, ".homeddns"), 0o700)
-		os.WriteFile(filepath.Join(home, credentialsFile), []byte(fileContent), 0o600)
-	}
-	previous := userHome
-	userHome = func() (string, error) { return home, nil }
-	t.Cleanup(func() { userHome = previous })
-	return home
-}
-
 func TestCredentialsFromSettings(t *testing.T) {
-	withHome(t, "this file must not be read")
 	creds, err := loadCredentials(settings(map[string]string{
 		settingCustomer: "12345", settingKey: "k", settingPassword: "p",
 	}))
@@ -45,43 +31,32 @@ func TestCredentialsFromSettings(t *testing.T) {
 	}
 }
 
-func TestCredentialsCompletedFromFile(t *testing.T) {
-	withHome(t, "# netcup\n\ncustomer_number = 99999\napi_key = file-key\napi_password = file-pass\n")
-	creds, err := loadCredentials(settings(map[string]string{settingCustomer: "12345"}))
-	if err != nil || creds != (credentials{"12345", "file-key", "file-pass"}) {
-		t.Fatalf("creds = %+v, %v", creds, err)
-	}
-}
-
-func TestCredentialsFileUnknownKey(t *testing.T) {
-	home := withHome(t, "customer_number = 1\napi_key = k\napikey = secret-value\n")
-	_, err := loadCredentials(settings(nil))
-	if err == nil || !strings.Contains(err.Error(), filepath.Join(home, credentialsFile)) || !strings.Contains(err.Error(), "line 3") {
-		t.Fatalf("err = %v, want naming file and line 3", err)
-	}
-	if strings.Contains(err.Error(), "secret-value") {
-		t.Fatalf("error contains the value: %v", err)
+func TestCredentialsFileIgnored(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	os.MkdirAll(filepath.Join(home, ".homeddns"), 0o700)
+	os.WriteFile(filepath.Join(home, ".homeddns", "netcup_credentials"), []byte("api_key = file-key\napi_password = file-pass\n"), 0o600)
+	if _, err := loadCredentials(settings(map[string]string{settingCustomer: "12345"})); err == nil {
+		t.Fatal("credentials file still read")
 	}
 }
 
 func TestCredentialsIncomplete(t *testing.T) {
-	withHome(t, "")
 	_, err := loadCredentials(settings(map[string]string{settingKey: "secret-key"}))
 	if err == nil {
 		t.Fatal("incomplete credentials accepted")
 	}
-	for _, want := range []string{settingCustomer, settingKey, settingPassword, credentialsFile} {
+	for _, want := range []string{settingCustomer, settingKey, settingPassword, "_FILE"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not name %s", err, want)
 		}
 	}
-	if strings.Contains(err.Error(), "secret-key") {
-		t.Errorf("error contains a credential: %v", err)
+	if strings.Contains(err.Error(), "secret-key") || strings.Contains(err.Error(), "netcup_credentials") {
+		t.Errorf("error contains a credential or the old file: %v", err)
 	}
 }
 
 func TestFactoryRegistered(t *testing.T) {
-	withHome(t, "")
 	if _, err := provider.Default.Resolve(Name); err != nil {
 		t.Fatalf("netcup_ccp not registered: %v", err)
 	}

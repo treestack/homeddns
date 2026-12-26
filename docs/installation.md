@@ -3,11 +3,16 @@
 ## Container image
 
 `ghcr.io/treestack/homeddns` is available for linux/amd64, linux/arm64 and
-linux/arm/v7. Tags: the version (e.g. `0.6.0`), the minor version (`0.6`) and
+linux/arm/v7. Tags: the version (e.g. `0.7.0`), the minor version (`0.7`) and
 `latest`; pre-releases only get their full version. The image contains only
 the static binary, runs as a non-root user (UID 65532) and starts the server
 on port 8053. Arguments go to the binary, e.g.
 `docker run --rm ghcr.io/treestack/homeddns version`.
+
+The image declares a health check (`homeddns health`, every 30 seconds), so
+`docker ps` shows the container as healthy once the server answers. The check
+reads the port from `PORT`; if you change the port, set `PORT` rather than
+passing `server --port`, or the check looks at the default port 8053.
 
 With Docker Compose and an `.env` file for the secrets:
 
@@ -15,7 +20,7 @@ With Docker Compose and an `.env` file for the secrets:
 # compose.yaml
 services:
   homeddns:
-    image: ghcr.io/treestack/homeddns:0.6
+    image: ghcr.io/treestack/homeddns:0.7
     restart: unless-stopped
     ports:
       - "8053:8053"
@@ -70,12 +75,51 @@ To use the manifests from your own kustomization, reference a release:
 
 ```yaml
 resources:
-  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.6.0
+  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.7.0
 ```
 
 Expose the Service through your Ingress controller or a LoadBalancer. Behind
 an Ingress, set `TRUSTED_PROXIES` to the controller's pod network (e.g.
 `10.42.0.0/16`) and let the Ingress terminate TLS.
+
+### NetworkPolicy
+
+`TRUSTED_PROXIES` usually covers the whole pod network, so every pod in the
+cluster could reach HomeDDNS as a "trusted proxy": it could set
+`X-Forwarded-For` and, with `STATUS_USER_HEADER`, log in to the status page as
+anyone. The optional component `network-policy` adds a NetworkPolicy that lets
+only pods in the ingress controller's namespace reach HomeDDNS (`kube-system`
+by default, where k3s runs Traefik). Outgoing traffic to the DNS provider stays
+open.
+
+```yaml
+resources:
+  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.7.0
+components:
+  - https://github.com/treestack/homeddns//deploy/kubernetes/components/network-policy?ref=v0.7.0
+patches:
+  # Only if your ingress controller runs elsewhere, e.g. ingress-nginx:
+  - target: { kind: NetworkPolicy, name: homeddns }
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: ingress-nginx
+  # If Prometheus scrapes /metrics from inside the cluster, allow its namespace:
+  - target: { kind: NetworkPolicy, name: homeddns }
+    patch: |-
+      - op: add
+        path: /spec/ingress/0/from/-
+        value:
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+```
+
+The policy only takes effect if the cluster's network plugin enforces
+NetworkPolicies (k3s does by default; plain flannel does not). Probes from
+the kubelet come from the node and are allowed by most plugins; if the pod
+stops becoming ready after you add the component, allow the node network in
+another `from` entry.
 
 ## Binary
 
