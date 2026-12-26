@@ -3,7 +3,7 @@
 ## Container image
 
 `ghcr.io/treestack/homeddns` is available for linux/amd64, linux/arm64 and
-linux/arm/v7. Tags: the version (e.g. `0.6.0`), the minor version (`0.6`) and
+linux/arm/v7. Tags: the version (e.g. `0.7.0`), the minor version (`0.7`) and
 `latest`; pre-releases only get their full version. The image contains only
 the static binary, runs as a non-root user (UID 65532) and starts the server
 on port 8053. Arguments go to the binary, e.g.
@@ -20,7 +20,7 @@ With Docker Compose and an `.env` file for the secrets:
 # compose.yaml
 services:
   homeddns:
-    image: ghcr.io/treestack/homeddns:0.6
+    image: ghcr.io/treestack/homeddns:0.7
     restart: unless-stopped
     ports:
       - "8053:8053"
@@ -75,7 +75,7 @@ To use the manifests from your own kustomization, reference a release:
 
 ```yaml
 resources:
-  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.6.0
+  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.7.0
 ```
 
 Expose the Service through your Ingress controller or a LoadBalancer. Behind
