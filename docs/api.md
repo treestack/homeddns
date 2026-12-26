@@ -5,8 +5,6 @@
 curl -u dyndns:password "https://dyndns.example.com/nic/update?hostname=home.example.com&myip=198.51.0.10"
 # dual stack
 curl -u dyndns:password "https://dyndns.example.com/nic/update?hostname=home.example.com&myip=198.51.0.10&myipv6=2a01:4f8::10"
-# path style; without myip the client's address is used
-curl -u dyndns:password "https://dyndns.example.com/home.example.com"
 ```
 
 - `myip` takes an IPv4 or IPv6 address, `myipv6` an IPv6 address. Without
@@ -15,16 +13,16 @@ curl -u dyndns:password "https://dyndns.example.com/home.example.com"
 - Private, CGNAT, link-local, loopback, multicast and documentation
   addresses are rejected unless `ALLOW_PRIVATE_IPS=true`; see
   [How it works](how-it-works.md#addresses) for the rules.
-- Wildcards work: `hostname=*.example.com` (or `/%2A.example.com`), if `ALLOWED_HOSTNAMES` allows them.
+- Wildcards work: `hostname=*.example.com`, if `ALLOWED_HOSTNAMES` allows them.
 - Only `GET` is accepted on the update endpoints; other methods get `405`.
 - `/nic/update/` with a trailing slash works like `/nic/update`, for routers that send it.
-- In the path style, every path except `/health`, `/status` and `/nic/update` is taken as the hostname. `GET /` has no hostname and answers `notfqdn`.
 - `GET /health` answers `OK` for any method, without authentication and without calling the DNS provider.
 
 ## Status page
 
-Open `https://dyndns.example.com/status` in a browser and log in with the
-update credentials. It lists every hostname updated since the server
+Open `https://dyndns.example.com/status` in a browser (the bare
+`https://dyndns.example.com/` redirects there) and log in with the update
+credentials. It lists every hostname updated since the server
 started: its current addresses, whether the last update changed the
 records, was already up to date or failed, and when the hostname was last
 updated and last changed. The page refreshes every minute; its footer shows
@@ -362,8 +360,8 @@ namespace Prometheus runs in.
 | — | 401 | missing or wrong credentials |
 | — | 429 | 10 failed logins from this client (IPv6: its /64) within 15 minutes; `Retry-After: 900` |
 | — | 405 | method other than GET |
+| — | 404 | any other path; the hostname goes in the `hostname` parameter |
 
-The path style endpoint answers only the status word, without addresses.
 If a dual-stack update changes one record and fails on the other, the
 answer is `911` so the client retries; the log names both records and the
 status page shows [why the update failed](#why-an-update-failed).

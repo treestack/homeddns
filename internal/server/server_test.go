@@ -92,13 +92,11 @@ func TestEndpoints(t *testing.T) {
 		{"standard nochg", "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", client, true,
 			[]provider.Record{{Name: "home.example.com", Type: "A", Value: "198.51.0.10"}}, "", 200, "nochg 198.51.0.10\n", "A 198.51.0.10"},
 		{"automatic address", "GET", "/nic/update?hostname=home.example.com", "[2a01:4f8::10]:4711", true, nil, "", 200, "good 2a01:4f8::10\n", "AAAA 2a01:4f8::10"},
-		{"path update", "GET", "/home.example.com", client, true, nil, "", 200, "good\n", "A 198.51.0.99"},
-		{"path update with myip", "GET", "/home.example.com?myip=198.51.0.10", client, true, nil, "", 200, "good\n", "A 198.51.0.10"},
-		{"path encoded wildcard", "GET", "/%2A.example.com", client, true, nil, "", 200, "good\n", "wildcard A 198.51.0.99"},
-		{"path nochg", "GET", "/home.example.com", client, true,
-			[]provider.Record{{Name: "home.example.com", Type: "A", Value: "198.51.0.99"}}, "", 200, "nochg\n", "A 198.51.0.99"},
 		{"missing hostname", "GET", "/nic/update", client, true, nil, "", 200, "notfqdn\n", ""},
-		{"root path", "GET", "/", client, true, nil, "", 200, "notfqdn\n", ""},
+		{"hostname as path", "GET", "/home.example.com", client, true, nil, "", 404, "", ""},
+		{"root redirects", "GET", "/", client, false, nil, "", 302, "", ""},
+		{"root post", "POST", "/", client, true, nil, "", 405, "", ""},
+		{"below root", "GET", "/index.html", client, true, nil, "", 404, "", ""},
 		{"not allowed", "GET", "/nic/update?hostname=nas.example.com&myip=198.51.0.10", client, true, nil, "home.example.com", 403, "nohost\n", ""},
 		{"rejected address", "GET", "/nic/update?hostname=home.example.com&myip=10.0.0.1", client, true, nil, "", 200, "911\n", ""},
 		{"post", "POST", "/nic/update?hostname=home.example.com&myip=198.51.0.10", client, true, nil, "", 405, "", ""},
@@ -144,10 +142,7 @@ func TestProviderFailureResponse(t *testing.T) {
 	fake.Hook = func(context.Context, string, provider.Record) error { return errors.New("down") }
 	handler := Handler(testConfig(fake, ""))
 	if got := call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", "198.51.0.99:1", true); got.body != "911 198.51.0.10\n" {
-		t.Fatalf("standard body = %q", got.body)
-	}
-	if got := call(handler, "GET", "/home.example.com?myip=198.51.0.10", "198.51.0.99:1", true); got.body != "911\n" {
-		t.Fatalf("path body = %q", got.body)
+		t.Fatalf("body = %q", got.body)
 	}
 }
 
@@ -402,10 +397,8 @@ func TestStatusUserHeader(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "<title>HomeDDNS</title>") {
 		t.Errorf("/%%73tatus with Basic credentials = %d, want 200 with the status page", rec.Code)
 	}
-	for _, target := range []string{"/nic/update?hostname=home.example.com&myip=198.51.0.10", "/home.example.com"} {
-		if code := get(target, "10.0.0.2:4711"); code != 401 {
-			t.Errorf("%s with header = %d, want 401", target, code)
-		}
+	if code := get("/nic/update?hostname=home.example.com&myip=198.51.0.10", "10.0.0.2:4711"); code != 401 {
+		t.Errorf("/nic/update with header = %d, want 401", code)
 	}
 	if calls := len(fake.Calls()); calls != 0 {
 		t.Errorf("provider contacted %d times", calls)
@@ -500,7 +493,7 @@ func TestMetricsCountUpdatesAndLogins(t *testing.T) {
 
 	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", client, true)
 	call(handler, "GET", "/nic/update?hostname=other.example.com&myip=198.51.0.10", client, true)
-	call(handler, "GET", "/other.example.com?myip=198.51.0.10", client, true)
+	call(handler, "GET", "/nic/update/?hostname=other.example.com&myip=198.51.0.10", client, true)
 	call(handler, "POST", "/nic/update?hostname=home.example.com", client, true) // 405: not counted
 	req := httptest.NewRequest("GET", "/nic/update?hostname=home.example.com", nil)
 	req.RemoteAddr = client
@@ -770,5 +763,12 @@ func TestEveryReasonHasAMessage(t *testing.T) {
 		if _, ok := failureMessages[r]; !ok && r != failure.AddressNotPublic {
 			t.Errorf("no message for %q", r)
 		}
+	}
+}
+
+func TestRootRedirectsToStatus(t *testing.T) {
+	got := call(Handler(testConfig(providertest.NewFake(), "")), "GET", "/", "198.51.0.99:4711", false)
+	if got.code != http.StatusFound || got.header.Get("Location") != "status" {
+		t.Fatalf("GET / = %d, Location %q; want 302 to status", got.code, got.header.Get("Location"))
 	}
 }

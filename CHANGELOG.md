@@ -7,6 +7,18 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- Opening the server's bare address (`/`) in a browser redirects to the
+  status page.
+
+### Removed
+
+- **Breaking:** the path-style update endpoint (`GET /<hostname>`, for
+  example `/home.example.com`) is gone; such requests now get HTTP 404.
+  Point your router at `/nic/update?hostname=<hostname>` instead; see
+  [Router setup](docs/routers.md).
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

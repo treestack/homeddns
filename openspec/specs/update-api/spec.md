@@ -7,7 +7,7 @@ The HTTP interface DynDNS clients (routers, inadyn, scripts) use to update addre
 ## Requirements
 
 ### Requirement: Standard update endpoint
-`GET /nic/update` SHALL update records for the hostname given in the `hostname` query parameter, with optional `myip` and `myipv6` parameters. Paths below `/nic/update/` SHALL be handled the same way.
+`GET /nic/update` SHALL update records for the hostname given in the `hostname` query parameter, with optional `myip` and `myipv6` parameters. Paths below `/nic/update/` SHALL be handled the same way. Paths that belong to no endpoint SHALL be answered with HTTP 404 without calling the provider.
 
 #### Scenario: Standard update
 - **WHEN** an authenticated client sends `GET /nic/update?hostname=home.example.com&myip=198.51.0.10`
@@ -17,20 +17,9 @@ The HTTP interface DynDNS clients (routers, inadyn, scripts) use to update addre
 - **WHEN** an authenticated client sends `GET /nic/update/?hostname=home.example.com&myip=198.51.0.10`
 - **THEN** the A record of `home.example.com` is set to `198.51.0.10` and the answer is `good 198.51.0.10`
 
-### Requirement: Path update endpoint
-`GET /<hostname>` SHALL update records for the URL-decoded path as hostname. Every path except `/health`, `/status`, `/nic/update` and paths below `/nic/update/` SHALL be handled this way. Query parameters `myip` and `myipv6` SHALL be honoured as on the standard endpoint.
-
-#### Scenario: UniFi style request
+#### Scenario: Hostname as path
 - **WHEN** an authenticated client sends `GET /home.example.com`
-- **THEN** the records of `home.example.com` are updated with the client's address
-
-#### Scenario: Encoded wildcard
-- **WHEN** an authenticated client sends `GET /%2A.example.com`
-- **THEN** the records of `*.example.com` are updated
-
-#### Scenario: Status page is not a hostname
-- **WHEN** an authenticated client sends `GET /status`
-- **THEN** the status page is served and the provider is not called
+- **THEN** the response is HTTP 404 and the provider is not called
 
 ### Requirement: Only GET on update endpoints
 The update endpoints SHALL answer any method other than GET with HTTP 405 and SHALL NOT change records.
@@ -68,15 +57,11 @@ All provider calls made for one request SHALL share a time limit of 30 seconds; 
 - **THEN** the response is `911`
 
 ### Requirement: Response format
-Responses SHALL be `text/plain` with a single line: a status word, and on the standard endpoint for `good`, `nochg` and provider-error `911`, a space and the applied addresses joined by commas, IPv4 first. The path endpoint SHALL return only the status word.
+Responses SHALL be `text/plain` with a single line: a status word, and for `good`, `nochg` and provider-error `911`, a space and the applied addresses joined by commas, IPv4 first.
 
-#### Scenario: Standard endpoint, dual stack
+#### Scenario: Dual stack
 - **WHEN** a dual-stack request on `/nic/update` changes a record
 - **THEN** the body is `good 198.51.0.10,2a01:4f8::10`
-
-#### Scenario: Path endpoint
-- **WHEN** a request on `/home.example.com` changes a record
-- **THEN** the body is `good`
 
 ### Requirement: good and nochg
 The status SHALL be `good` when at least one record was changed and `nochg` when all records already had the requested values. Both SHALL be sent with HTTP 200.
@@ -90,10 +75,6 @@ The system SHALL answer `notfqdn` (HTTP 200) for a missing or invalid hostname o
 
 #### Scenario: Missing hostname
 - **WHEN** an authenticated client sends `GET /nic/update` without `hostname`
-- **THEN** the response is HTTP 200 with `notfqdn`
-
-#### Scenario: Root path
-- **WHEN** an authenticated client sends `GET /`
 - **THEN** the response is HTTP 200 with `notfqdn`
 
 #### Scenario: Provider failure

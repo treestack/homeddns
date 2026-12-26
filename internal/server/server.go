@@ -1,6 +1,5 @@
-// Package server exposes the update use case over HTTP: the dyndns2 and
-// path-style update endpoints, the status page, the health endpoint, and
-// the server lifecycle.
+// Package server exposes the update use case over HTTP: the dyndns2 update
+// endpoint, the status page, the health endpoint, and the server lifecycle.
 package server
 
 import (
@@ -11,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"strings"
 	"time"
 
 	"github.com/treestack/homeddns/internal/auth"
@@ -76,44 +74,43 @@ func Handler(config Config) http.Handler {
 	})
 	mux.Handle("/status", auth.Middleware(statusAuth, statusHandler(config.Service.Status, config.Version, time.Now)))
 	mux.Handle("/metrics", protect(metricsHandler(counters, config.Service.Status, config.Version, time.Now())))
-	standard := protect(updateHandler(config.Service, counters, resolver, true))
-	mux.Handle("/nic/update", standard)
-	mux.Handle("/nic/update/", standard) // trailing slash, as some routers send it
-	mux.Handle("/", protect(updateHandler(config.Service, counters, resolver, false)))
+	updateEndpoint := protect(updateHandler(config.Service, counters, resolver))
+	mux.Handle("/nic/update", updateEndpoint)
+	mux.Handle("/nic/update/", updateEndpoint) // trailing slash, as some routers send it
+	// The bare address leads browsers to the status page. The relative
+	// target keeps a path prefix a reverse proxy may add.
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "status")
+		w.WriteHeader(http.StatusFound)
+	})
 	return mux
 }
 
-// updateHandler serves one endpoint kind: the standard /nic/update
-// endpoint (hostname in the query, addresses in the response) or the path
-// endpoint (hostname is the path, status word only).
-func updateHandler(service *update.Service, counters *metrics.Counters, resolver clientip.Resolver, standard bool) http.Handler {
+// updateHandler serves the dyndns2 endpoint: hostname in the query,
+// addresses in the response.
+func updateHandler(service *update.Service, counters *metrics.Counters, resolver clientip.Resolver) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "405 Method Not Allowed", http.StatusMethodNotAllowed)
 			return
 		}
 		query := r.URL.Query()
-		in := update.Input{MyIP: query.Get("myip"), MyIPv6: query.Get("myipv6")}
-		if standard {
-			in.Hostname = query.Get("hostname")
-		} else {
-			in.Hostname = strings.TrimPrefix(r.URL.Path, "/")
-		}
+		in := update.Input{Hostname: query.Get("hostname"), MyIP: query.Get("myip"), MyIPv6: query.Get("myipv6")}
 		in.Client, in.ClientErr = resolver.Resolve(r)
 
 		result := service.Apply(r.Context(), in)
 		counters.Update(string(result.Status))
-		writeResult(w, result, standard)
+		writeResult(w, result)
 	})
 }
 
-func writeResult(w http.ResponseWriter, result update.Result, standard bool) {
+func writeResult(w http.ResponseWriter, result update.Result) {
 	code := http.StatusOK
 	if result.Status == update.NoHost {
 		code = http.StatusForbidden
 	}
 	body := string(result.Status)
-	if standard && len(result.Addresses) > 0 {
+	if len(result.Addresses) > 0 {
 		body += " " + result.AddressList()
 	}
 	w.Header().Set("Content-Type", "text/plain")

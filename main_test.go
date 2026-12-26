@@ -322,7 +322,7 @@ func TestEndToEnd(t *testing.T) {
 		{"/health", "", 200, "OK\n"},
 		{"/nic/update?hostname=home.example.com&myip=198.51.0.10", "p", 200, "good 198.51.0.10\n"},
 		{"/nic/update?hostname=home.example.com&myip=198.51.0.10", "p", 200, "nochg 198.51.0.10\n"},
-		{"/home.example.com", "p", 200, "good\n"}, // client 127.0.0.1, allowed by ALLOW_PRIVATE_IPS
+		{"/nic/update?hostname=home.example.com", "p", 200, "good 127.0.0.1\n"}, // client 127.0.0.1, allowed by ALLOW_PRIVATE_IPS
 		{"/nic/update?hostname=nas.example.com", "p", 403, "nohost\n"},
 		{"/nic/update?hostname=home.example.com", "wrong", 401, ""},
 	}
