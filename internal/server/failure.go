@@ -5,32 +5,33 @@ import (
 	"strings"
 	"time"
 
+	"github.com/treestack/homeddns/internal/failure"
 	"github.com/treestack/homeddns/internal/status"
 )
 
 // failureMessages are the only texts shown for a recorded 911. Provider
 // error texts stay in the log and never reach the page or the JSON.
-var failureMessages = map[status.Reason]string{
-	status.AddressInvalid:       "The router sent an invalid address.",
-	status.ClientAddressUnknown: "No address was sent and the client's address could not be determined.",
-	status.CredentialsRejected:  "The DNS provider rejected the credentials, or the token lacks permission.",
-	status.RateLimited:          "The DNS provider's rate limit was reached.",
-	status.ZoneNotFound:         "The DNS provider has no zone for this hostname.",
-	status.Timeout:              "The DNS provider did not answer in time.",
-	status.ProviderUnreachable:  "The DNS provider could not be reached.",
-	status.ProviderError:        "The DNS provider reported an error; the server log has the details.",
+var failureMessages = map[failure.Reason]string{
+	failure.AddressInvalid:       "The router sent an invalid address.",
+	failure.ClientAddressUnknown: "No address was sent and the client's address could not be determined.",
+	failure.CredentialsRejected:  "The DNS provider rejected the credentials, or the token lacks permission.",
+	failure.RateLimited:          "The DNS provider's rate limit was reached.",
+	failure.ZoneNotFound:         "The DNS provider has no zone for this hostname.",
+	failure.Timeout:              "The DNS provider did not answer in time.",
+	failure.ProviderUnreachable:  "The DNS provider could not be reached.",
+	failure.ProviderError:        "The DNS provider reported an error; the server log has the details.",
 }
 
 // failureMessage returns the fixed message of a failure. For a non-public
 // address it names the address and its kind, both from fixed sources.
 func failureMessage(f *status.FailureInfo) string {
-	if f.Reason == status.AddressNotPublic {
+	if f.Reason == failure.AddressNotPublic {
 		return fmt.Sprintf("%s is not a public address: %s.", f.Addr, f.Kind)
 	}
 	if message, ok := failureMessages[f.Reason]; ok {
 		return message
 	}
-	return failureMessages[status.ProviderError]
+	return failureMessages[failure.ProviderError]
 }
 
 func family(recordType string) string {

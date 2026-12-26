@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/treestack/homeddns/internal/failure"
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
 	"github.com/treestack/homeddns/internal/provider/providertest"
@@ -313,27 +314,27 @@ func TestClassifiedFailures(t *testing.T) {
 	api := newFakeAPI(t)
 	wrongKey := newClient(credentials{customer: "12345", apiKey: "wrong", password: "the-password"}, api.server.URL)
 	_, err := wrongKey.Get(ctx, "example.com", "home.example.com", "A")
-	if got := provider.Classify(err); got != provider.CredentialsRejected {
+	if got := provider.Classify(err); got != failure.CredentialsRejected {
 		t.Errorf("rejected login: %q (%v)", got, err)
 	}
 
 	limited := newFakeAPI(t)
 	limited.rateLimit = true
 	_, err = limited.client().Get(ctx, "example.com", "home.example.com", "A")
-	if got := provider.Classify(err); got != provider.RateLimited {
+	if got := provider.Classify(err); got != failure.RateLimited {
 		t.Errorf("status 4013: %q (%v)", got, err)
 	}
 
 	unreachable := newClient(credentials{"1", "k", "p"}, "http://127.0.0.1:1/unreachable")
 	_, err = unreachable.Get(ctx, "example.com", "home.example.com", "A")
-	if got := provider.Classify(err); got != provider.Unreachable {
+	if got := provider.Classify(err); got != failure.ProviderUnreachable {
 		t.Errorf("unreachable API: %q (%v)", got, err)
 	}
 
 	rejected := newFakeAPI(t)
 	rejected.rejectAll = true
 	_, err = rejected.client().Get(ctx, "example.com", "home.example.com", "A")
-	if got := provider.Classify(err); got != provider.Other {
+	if got := provider.Classify(err); got != failure.ProviderError {
 		t.Errorf("rejected session call: %q (%v)", got, err)
 	}
 }

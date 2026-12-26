@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/treestack/homeddns/internal/failure"
 	"github.com/treestack/homeddns/internal/provider"
 )
 
@@ -172,9 +173,9 @@ func responseError(status int, errs []apiError) error {
 	}
 	switch status {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return provider.Failure(provider.CredentialsRejected, err)
+		return provider.Failure(failure.CredentialsRejected, err)
 	case http.StatusTooManyRequests:
-		return provider.Failure(provider.RateLimited, err)
+		return provider.Failure(failure.RateLimited, err)
 	}
 	return err
 }
@@ -220,7 +221,7 @@ func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 			}
 		}
 	}
-	return "", provider.Failure(provider.ZoneNotFound, fmt.Errorf("cloudflare: no zone for %s", name))
+	return "", provider.Failure(failure.ZoneNotFound, fmt.Errorf("cloudflare: no zone for %s", name))
 }
 
 // records returns every record with exactly this name and type.

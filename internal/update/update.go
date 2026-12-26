@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/treestack/homeddns/internal/clientip"
+	"github.com/treestack/homeddns/internal/failure"
 	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/provider"
 	"github.com/treestack/homeddns/internal/status"
@@ -96,12 +97,12 @@ func (s *Service) Apply(ctx context.Context, in Input) Result {
 	addresses, err := SelectAddresses(in, s.AllowPrivateIPs)
 	if err != nil {
 		slog.Warn("address rejected", "hostname", name, "reason", err.Error())
-		failure := status.FailureInfo{Reason: status.AddressInvalid}
+		info := status.FailureInfo{Reason: failure.AddressInvalid}
 		var addrErr *AddressError
 		if errors.As(err, &addrErr) {
-			failure = status.FailureInfo{Reason: addrErr.Reason, Addr: addrErr.Addr, Kind: addrErr.Kind}
+			info = status.FailureInfo{Reason: addrErr.Reason, Addr: addrErr.Addr, Kind: addrErr.Kind}
 		}
-		s.recordFailure(name, failure, nil)
+		s.recordFailure(name, info, nil)
 		return Result{Status: Failure}
 	}
 
@@ -131,8 +132,7 @@ func (s *Service) Apply(ctx context.Context, in Input) Result {
 			} else {
 				slog.Error("update failed", attrs...)
 			}
-			reason := status.Reason(provider.Classify(err))
-			s.recordFailure(name, status.FailureInfo{Reason: reason, Records: outcomes}, changedAddrs)
+			s.recordFailure(name, status.FailureInfo{Reason: provider.Classify(err), Records: outcomes}, changedAddrs)
 			return Result{Status: Failure, Addresses: addresses}
 		}
 		outcomes[i].Result = status.Unchanged
@@ -163,9 +163,9 @@ func (s *Service) record(name string, result Status, addresses []netip.Addr) {
 	}
 }
 
-func (s *Service) recordFailure(name string, failure status.FailureInfo, changed []netip.Addr) {
+func (s *Service) recordFailure(name string, info status.FailureInfo, changed []netip.Addr) {
 	if s.Status != nil {
-		s.Status.RecordFailure(name, failure, changed)
+		s.Status.RecordFailure(name, info, changed)
 	}
 }
 
@@ -173,7 +173,7 @@ func (s *Service) recordFailure(name string, failure status.FailureInfo, changed
 // Addr and Kind are set for an address that is not public; Kind is one of
 // clientip's fixed descriptions.
 type AddressError struct {
-	Reason status.Reason
+	Reason failure.Reason
 	Addr   netip.Addr
 	Kind   string
 	text   string
@@ -181,7 +181,7 @@ type AddressError struct {
 
 func (e *AddressError) Error() string { return e.text }
 
-func addressError(reason status.Reason, format string, args ...any) *AddressError {
+func addressError(reason failure.Reason, format string, args ...any) *AddressError {
 	return &AddressError{Reason: reason, text: fmt.Sprintf(format, args...)}
 }
 
@@ -218,28 +218,28 @@ func SelectAddresses(in Input, allowPrivate bool) ([]netip.Addr, error) {
 		}
 		addr, err := clientip.ParseAddr(param.value)
 		if err != nil {
-			return nil, addressError(status.AddressInvalid, "%s: %v", param.name, err)
+			return nil, addressError(failure.AddressInvalid, "%s: %v", param.name, err)
 		}
 		if param.name == "myipv6" && addr.Is4() {
-			return nil, addressError(status.AddressInvalid, "myipv6: %s is not an IPv6 address", addr)
+			return nil, addressError(failure.AddressInvalid, "myipv6: %s is not an IPv6 address", addr)
 		}
 		target := &ipv6
 		if addr.Is4() {
 			target = &ipv4
 		}
 		if target.IsValid() {
-			return nil, addressError(status.AddressInvalid, "%s: more than one address of the same family", param.name)
+			return nil, addressError(failure.AddressInvalid, "%s: more than one address of the same family", param.name)
 		}
 		*target = addr
 	}
 
 	if !ipv4.IsValid() && !ipv6.IsValid() {
 		if in.ClientErr != nil {
-			return nil, addressError(status.ClientAddressUnknown, "client address: %v", in.ClientErr)
+			return nil, addressError(failure.ClientAddressUnknown, "client address: %v", in.ClientErr)
 		}
 		client := in.Client.Unmap()
 		if !client.IsValid() {
-			return nil, addressError(status.ClientAddressUnknown, "no address given and client address unknown")
+			return nil, addressError(failure.ClientAddressUnknown, "no address given and client address unknown")
 		}
 		if client.Is4() {
 			ipv4 = client
@@ -255,7 +255,7 @@ func SelectAddresses(in Input, allowPrivate bool) ([]netip.Addr, error) {
 		}
 		if !allowPrivate {
 			if kind := clientip.NonPublicReason(addr); kind != "" {
-				err := addressError(status.AddressNotPublic, "%s is not a public address (%s); set ALLOW_PRIVATE_IPS=true to allow", addr, kind)
+				err := addressError(failure.AddressNotPublic, "%s is not a public address (%s); set ALLOW_PRIVATE_IPS=true to allow", addr, kind)
 				err.Addr, err.Kind = addr, kind
 				return nil, err
 			}

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/treestack/homeddns/internal/failure"
 	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/provider"
@@ -344,13 +345,13 @@ func TestApplyRecordsAddressRejections(t *testing.T) {
 	tests := []struct {
 		name   string
 		in     Input
-		reason status.Reason
+		reason failure.Reason
 	}{
-		{"not public", Input{MyIP: "100.64.1.2"}, status.AddressNotPublic},
-		{"invalid", Input{MyIP: "not-an-ip"}, status.AddressInvalid},
-		{"IPv4 in myipv6", Input{MyIPv6: "198.51.0.20"}, status.AddressInvalid},
-		{"two of a family", Input{MyIP: "198.51.0.20", MyIPv6: "198.51.0.21"}, status.AddressInvalid},
-		{"client unknown", Input{ClientErr: errors.New("bad X-Forwarded-For")}, status.ClientAddressUnknown},
+		{"not public", Input{MyIP: "100.64.1.2"}, failure.AddressNotPublic},
+		{"invalid", Input{MyIP: "not-an-ip"}, failure.AddressInvalid},
+		{"IPv4 in myipv6", Input{MyIPv6: "198.51.0.20"}, failure.AddressInvalid},
+		{"two of a family", Input{MyIP: "198.51.0.20", MyIPv6: "198.51.0.21"}, failure.AddressInvalid},
+		{"client unknown", Input{ClientErr: errors.New("bad X-Forwarded-For")}, failure.ClientAddressUnknown},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -389,7 +390,7 @@ func TestApplyRecordsPartialFailure(t *testing.T) {
 	service, fake, store := dualStackService(t)
 	fake.Hook = func(_ context.Context, _ string, r provider.Record) error {
 		if r.Type == "AAAA" {
-			return provider.Failure(provider.RateLimited, errors.New("netcup says 4013 for customer 12345"))
+			return provider.Failure(failure.RateLimited, errors.New("netcup says 4013 for customer 12345"))
 		}
 		return nil
 	}
@@ -406,7 +407,7 @@ func TestApplyRecordsPartialFailure(t *testing.T) {
 		{Type: "A", Addr: netip.MustParseAddr("198.51.0.20"), Result: status.Changed},
 		{Type: "AAAA", Addr: netip.MustParseAddr("2a01:4f8::2"), Result: status.Failed},
 	}
-	if f == nil || f.Reason != status.RateLimited || len(f.Records) != 2 || f.Records[0] != want[0] || f.Records[1] != want[1] {
+	if f == nil || f.Reason != failure.RateLimited || len(f.Records) != 2 || f.Records[0] != want[0] || f.Records[1] != want[1] {
 		t.Fatalf("last failure = %+v", f)
 	}
 }
@@ -421,7 +422,7 @@ func TestApplyRecordsUnchangedAndNotAttempted(t *testing.T) {
 	}
 	service.Apply(context.Background(), Input{Hostname: "home.example.com", MyIP: "198.51.0.10", MyIPv6: "2a01:4f8::2"})
 	f := onlyEntry(t, store).LastFailure
-	if f.Reason != status.ProviderError || f.Records[0].Result != status.Unchanged || f.Records[1].Result != status.Failed {
+	if f.Reason != failure.ProviderError || f.Records[0].Result != status.Unchanged || f.Records[1].Result != status.Failed {
 		t.Errorf("unchanged A, failed AAAA: %+v", f)
 	}
 
@@ -446,7 +447,7 @@ func TestApplyRecordsTimeoutReason(t *testing.T) {
 		return ctx.Err()
 	}
 	service.Apply(context.Background(), Input{Hostname: "home.example.com", MyIP: "198.51.0.40"})
-	if f := onlyEntry(t, store).LastFailure; f.Reason != status.Timeout {
+	if f := onlyEntry(t, store).LastFailure; f.Reason != failure.Timeout {
 		t.Errorf("reason = %q, want timeout", f.Reason)
 	}
 }

@@ -20,6 +20,8 @@ Assistant add-on and Kubernetes manifests.
   `internal/hostname`, `internal/logging`: HTTP endpoints and update logic.
 - `internal/status`: the in-memory update history behind `/status`;
   `internal/metrics`: counters and the hand-written Prometheus output.
+- `internal/failure`: the reason ids of a failed update, shared by providers,
+  the update logic and the status page.
 - `internal/provider`: the `Provider` interface and registry;
   `internal/provider/<name>/` per provider; `providertest` holds the
   contract tests and a fake provider.

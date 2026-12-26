@@ -4,6 +4,7 @@
 package status
 
 import (
+	"github.com/treestack/homeddns/internal/failure"
 	"net/netip"
 	"slices"
 	"strings"
@@ -58,7 +59,7 @@ type RecordOutcome struct {
 // the records of a failure that reached the provider.
 type FailureInfo struct {
 	Time    time.Time
-	Reason  Reason
+	Reason  failure.Reason
 	Addr    netip.Addr
 	Kind    string
 	Records []RecordOutcome
