@@ -26,8 +26,8 @@
 
 ## 5. Changelog and verification
 
-- [ ] 5.1 Add `Added` entries to `CHANGELOG.md` for `/metrics`, JSON status, `homeddns health` with the image health check, and the NetworkPolicy component. Verify they sit under `Unreleased` next to the status page version entry.
-- [ ] 5.2 Run `mise run fmt:check`, `mise run test`, `mise run test:race`, `mise exec -- go vet ./...`, `mise exec -- go vet -tags live ./...`, `mise run vuln`, `mise run lint:k8s`, `mise run release:check` and `openspec validate operations-endpoints --strict`. Verify all pass.
+- [x] 5.1 Add `Added` entries to `CHANGELOG.md` for `/metrics`, JSON status, `homeddns health` with the image health check, and the NetworkPolicy component. Verify they sit under `Unreleased` next to the status page version entry.
+- [x] 5.2 Run `mise run fmt:check`, `mise run test`, `mise run test:race`, `mise exec -- go vet ./...`, `mise exec -- go vet -tags live ./...`, `mise run vuln`, `mise run lint:k8s`, `mise run release:check` and `openspec validate operations-endpoints --strict`. Verify all pass.
 
 ## Workflow follow-up
 

@@ -10,6 +10,19 @@ version may contain breaking changes.
 ### Added
 
 - The status page shows the running HomeDDNS version in its footer.
+- `/metrics` in the Prometheus format, behind the update credentials: last
+  update, success and last change per hostname, update results, failed logins,
+  blocked requests and the version. The docs include a scrape configuration
+  and alerts for a router that has gone quiet or whose last update failed.
+- `/status` answers JSON when asked for `application/json`, for scripts,
+  Uptime Kuma or a Home Assistant `rest` sensor. Browsers still get the page.
+- `homeddns health` checks that the local server answers, and the container
+  image uses it as its health check, so `docker ps` shows the container as
+  healthy. Set the port with `PORT` rather than `server --port` for the check
+  to find it.
+- Kubernetes: an optional kustomize component
+  `deploy/kubernetes/components/network-policy` that lets only the ingress
+  controller's namespace reach HomeDDNS.
 
 ### Removed
 
