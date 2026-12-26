@@ -13,6 +13,7 @@ import (
 
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/logging"
+	"github.com/treestack/homeddns/internal/metrics"
 )
 
 type clock struct{ now time.Time }
@@ -467,5 +468,26 @@ func TestBlockedClientStaysBlockedAfterReplacement(t *testing.T) {
 	creds.Set("dyndns", "new-password")
 	if rec := h.do("198.51.0.10:1", "", basic("dyndns", "new-password")); rec.Code != http.StatusTooManyRequests {
 		t.Errorf("blocked client after the change: %d, want 429", rec.Code)
+	}
+}
+
+func TestMiddlewareCountsFailuresAndBlocks(t *testing.T) {
+	h := newHarness(t, "")
+	counters := metrics.New()
+	h.handler = Middleware(Config{Username: "dyndns", Password: "correct horse", Limiter: NewLimiter(h.clock.Now), Metrics: counters},
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	for i := 0; i < MaxFailures; i++ {
+		h.do("198.51.0.10:1", "", basic("dyndns", "wrong"))
+	}
+	h.do("198.51.0.10:1", "", basic("dyndns", "correct horse")) // blocked
+	h.do("198.51.0.20:1", "", basic("dyndns", "correct horse")) // success, not counted
+	var out strings.Builder
+	if err := metrics.Write(&out, counters, nil, "test", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"homeddns_failed_logins_total 10\n", "homeddns_blocked_requests_total 1\n"} {
+		if !strings.Contains(out.String(), line) {
+			t.Errorf("missing %q in:\n%s", line, out.String())
+		}
 	}
 }

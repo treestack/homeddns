@@ -17,6 +17,7 @@ import (
 
 	"github.com/treestack/homeddns/internal/config"
 	"github.com/treestack/homeddns/internal/logging"
+	"github.com/treestack/homeddns/internal/metrics"
 	"github.com/treestack/homeddns/internal/provider"
 	_ "github.com/treestack/homeddns/internal/provider/cloudflare" // registers cloudflare
 	_ "github.com/treestack/homeddns/internal/provider/netcup"     // registers netcup_ccp
@@ -264,6 +265,7 @@ func runServer(e env, args []string) error {
 		TrustedProxies:   cfg.TrustedProxies,
 		StatusUserHeader: cfg.StatusUserHeader,
 		Version:          version,
+		Metrics:          metrics.New(),
 		Service: &update.Service{
 			Provider:           p,
 			Domain:             cfg.Domain,

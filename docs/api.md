@@ -239,6 +239,62 @@ on `/status`, so keep it to the proxy: if it is the whole pod network, any
 pod in the cluster can reach the page. Narrow it or restrict access to
 HomeDDNS with a NetworkPolicy.
 
+## Metrics
+
+`GET /metrics` answers the [Prometheus text
+format](https://prometheus.io/docs/instrumenting/exposition_formats/) and needs
+the update credentials (Basic Auth; the proxy login of the status page does
+not apply). The counters start at zero when the server starts.
+
+| Metric | Type | Meaning |
+|---|---|---|
+| `homeddns_last_update_timestamp_seconds{hostname}` | gauge | last update request of the hostname, Unix time |
+| `homeddns_last_update_success{hostname}` | gauge | `1` after `good` or `nochg`, `0` after `911` |
+| `homeddns_last_change_timestamp_seconds{hostname}` | gauge | last record change; absent until one was seen |
+| `homeddns_updates_total{result}` | counter | update responses by word: `good`, `nochg`, `notfqdn`, `nohost`, `911` |
+| `homeddns_failed_logins_total` | counter | failed logins |
+| `homeddns_blocked_requests_total` | counter | requests answered with `429` |
+| `homeddns_build_info{version}` | gauge | always `1`; the version as `homeddns version` prints it |
+| `homeddns_start_time_seconds` | gauge | server start, Unix time |
+
+The per-hostname series cover the hostnames on the status page, so they
+start empty after a restart and appear with each router's next update.
+
+A scrape configuration and an alert for a router that has gone quiet or
+whose last update failed:
+
+```yaml
+# prometheus.yml
+scrape_configs:
+  - job_name: homeddns
+    scheme: https
+    basic_auth:
+      username: dyndns
+      password_file: /etc/prometheus/homeddns-password
+    static_configs:
+      - targets: [dyndns.example.com]
+---
+# rules.yml
+groups:
+  - name: homeddns
+    rules:
+      - alert: DynDNSRouterSilent
+        expr: time() - homeddns_last_update_timestamp_seconds > 6 * 3600
+        for: 15m
+        annotations:
+          summary: "{{ $labels.hostname }} has not sent an update for 6 hours"
+      - alert: DynDNSUpdateFailing
+        expr: homeddns_last_update_success == 0
+        for: 30m
+        annotations:
+          summary: "The last update of {{ $labels.hostname }} failed"
+```
+
+Failed scrapes count as failed logins, so a wrong password in the scrape
+configuration blocks Prometheus's address like any other client. With the
+[NetworkPolicy component](installation.md#networkpolicy), also allow the
+namespace Prometheus runs in.
+
 ## Responses
 
 | Response | HTTP | Meaning |

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/treestack/homeddns/internal/clientip"
+	"github.com/treestack/homeddns/internal/metrics"
 )
 
 // Config configures the Basic Auth middleware.
@@ -29,6 +30,8 @@ type Config struct {
 	// "/status", but a proxy matching the raw path would not apply its
 	// login there. Empty means the header is never honoured.
 	UserHeaderPath string
+	// Metrics, if set, counts failed logins and blocked requests.
+	Metrics *metrics.Counters
 }
 
 // Middleware requires HTTP Basic credentials matching config, or the
@@ -45,6 +48,7 @@ func Middleware(config Config, next http.Handler) http.Handler {
 		client, _ := config.Resolver.Resolve(r)
 
 		if config.Limiter.Blocked(client) {
+			config.Metrics.Blocked()
 			slog.Warn("too many failed logins, request rejected", "client", client.String())
 			w.Header().Set("Retry-After", strconv.Itoa(int(Window.Seconds())))
 			http.Error(w, "429 Too Many Requests", http.StatusTooManyRequests)
@@ -67,6 +71,7 @@ func Middleware(config Config, next http.Handler) http.Handler {
 		match := credentials.Matches(user, password)
 		if !ok || !match {
 			config.Limiter.Fail(client)
+			config.Metrics.FailedLogin()
 			slog.Warn("failed login", "client", client.String())
 			w.Header().Set("WWW-Authenticate", `Basic realm="DynDNS"`)
 			http.Error(w, "401 Unauthorized", http.StatusUnauthorized)

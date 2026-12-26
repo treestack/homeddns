@@ -24,6 +24,7 @@ import (
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/logging"
+	"github.com/treestack/homeddns/internal/metrics"
 	"github.com/treestack/homeddns/internal/provider"
 	"github.com/treestack/homeddns/internal/provider/providertest"
 	"github.com/treestack/homeddns/internal/status"
@@ -445,5 +446,94 @@ func TestHealthShowsNoVersion(t *testing.T) {
 	Handler(config).ServeHTTP(rec, httptest.NewRequest("GET", "/health", nil))
 	if body := rec.Body.String(); body != "OK\n" {
 		t.Fatalf("/health body = %q, want %q", body, "OK\n")
+	}
+}
+
+func metricsConfig(t *testing.T) (Config, *providertest.Fake) {
+	t.Helper()
+	quietLogs(t)
+	fake := providertest.NewFake()
+	config := testConfig(fake, "home.example.com")
+	config.Service.Status = status.New(nil)
+	config.Metrics = metrics.New()
+	config.Version = "0.6.1"
+	config.StatusUserHeader = "Remote-User"
+	return config, fake
+}
+
+func TestMetricsEndpoint(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+
+	resp := call(handler, "GET", "/metrics", "198.51.0.99:4711", true)
+	if resp.code != 200 || resp.header.Get("Content-Type") != metrics.ContentType {
+		t.Fatalf("status = %d, Content-Type = %q", resp.code, resp.header.Get("Content-Type"))
+	}
+	if !strings.Contains(resp.body, `homeddns_build_info{version="0.6.1"} 1`) {
+		t.Errorf("build info missing:\n%s", resp.body)
+	}
+	if resp := call(handler, "HEAD", "/metrics", "198.51.0.99:4711", true); resp.code != 200 {
+		t.Errorf("HEAD /metrics = %d, want 200", resp.code)
+	}
+	if resp := call(handler, "POST", "/metrics", "198.51.0.99:4711", true); resp.code != 405 {
+		t.Errorf("POST /metrics = %d, want 405", resp.code)
+	}
+	if resp := call(handler, "GET", "/metrics", "198.51.0.99:4711", false); resp.code != 401 {
+		t.Errorf("GET /metrics without credentials = %d, want 401", resp.code)
+	}
+	req := httptest.NewRequest("GET", "/metrics", nil)
+	req.RemoteAddr = "10.0.0.2:4711"
+	req.Header.Set("Remote-User", "alice")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != 401 {
+		t.Errorf("/metrics with proxy user header = %d, want 401", rec.Code)
+	}
+}
+
+func TestMetricsCountUpdatesAndLogins(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	const client = "198.51.0.99:4711"
+
+	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", client, true)
+	call(handler, "GET", "/nic/update?hostname=other.example.com&myip=198.51.0.10", client, true)
+	call(handler, "GET", "/other.example.com?myip=198.51.0.10", client, true)
+	call(handler, "POST", "/nic/update?hostname=home.example.com", client, true) // 405: not counted
+	req := httptest.NewRequest("GET", "/nic/update?hostname=home.example.com", nil)
+	req.RemoteAddr = client
+	req.SetBasicAuth("dyndns", "wrong") // 401: a failed login, not an update
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+
+	body := call(handler, "GET", "/metrics", client, true).body
+	for _, line := range []string{
+		`homeddns_updates_total{result="good"} 1`,
+		`homeddns_updates_total{result="nohost"} 2`,
+		`homeddns_updates_total{result="911"} 0`,
+		"homeddns_failed_logins_total 1",
+		"homeddns_blocked_requests_total 0",
+		`homeddns_last_update_success{hostname="home.example.com"} 1`,
+	} {
+		if !strings.Contains(body, line+"\n") {
+			t.Errorf("missing %q in:\n%s", line, body)
+		}
+	}
+}
+
+func TestMetricsCountBlockedRequests(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	for i := 0; i < 11; i++ {
+		req := httptest.NewRequest("GET", "/nic/update?hostname=home.example.com", nil)
+		req.RemoteAddr = "198.51.0.50:1"
+		req.SetBasicAuth("dyndns", "wrong")
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	body := call(handler, "GET", "/metrics", "198.51.0.99:4711", true).body
+	if !strings.Contains(body, "homeddns_failed_logins_total 10\n") || !strings.Contains(body, "homeddns_blocked_requests_total 1\n") {
+		t.Errorf("login counters wrong:\n%s", body)
+	}
+	if !strings.Contains(body, `homeddns_updates_total{result="nohost"} 0`+"\n") {
+		t.Errorf("rejected requests counted as updates:\n%s", body)
 	}
 }
