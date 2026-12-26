@@ -14,8 +14,8 @@
 
 ## 3. Documentation and changelog
 
-- [ ] 3.1 In both Traefik examples in `docs/api.md`, add a `headers` middleware that clears the user header (`Remote-User`, `X-Auth-Request-User`) on the router route, with one sentence on why. Verify that the YAML blocks parse with `yq`.
-- [ ] 3.2 Add two `Security` entries under `Unreleased` in `CHANGELOG.md`: the failed-login limit now counts IPv6 per /64 and has bounded work and memory; the proxy user header is accepted only on the literal `/status` path. Recommend clearing the header on other proxy routes. Verify the section follows Keep a Changelog.
+- [x] 3.1 In both Traefik examples in `docs/api.md`, add a `headers` middleware that clears the user header (`Remote-User`, `X-Auth-Request-User`) on the router route, with one sentence on why. Verify that the YAML blocks parse with `yq`.
+- [x] 3.2 Add two `Security` entries under `Unreleased` in `CHANGELOG.md`: the failed-login limit now counts IPv6 per /64 and has bounded work and memory; the proxy user header is accepted only on the literal `/status` path. Recommend clearing the header on other proxy routes. Verify the section follows Keep a Changelog.
 
 ## 4. Verification
 
