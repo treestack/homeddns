@@ -7,6 +7,27 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
+### Added
+
+- `/status` shows why the last update of a hostname failed, and its JSON
+  has a new `last_failure` field: a reason from a fixed list (for example
+  `credentials_rejected`, `rate_limited`, `timeout` or `address_not_public`),
+  a fixed message and, for dual-stack updates, what happened to each record.
+  The provider's own error message stays in the log. Routers still get a
+  plain `911`.
+
+### Changed
+
+- A `911` for an unusable address (private, CGNAT, invalid) now appears on
+  `/status` for hostnames allowed by `ALLOWED_HOSTNAMES`, so
+  `homeddns_last_update_success` also turns 0 in that case.
+- If one record of a dual-stack update changed before the other failed, the
+  status page shows the changed record's new address instead of the old one,
+  and the change time (`last_change`,
+  `homeddns_last_change_timestamp_seconds`) moves to that update.
+
 ## [0.7.1] - 2026-12-26
 
 ### Fixed
@@ -150,7 +171,8 @@ version may contain breaking changes.
 - `homeddns update` for one-off updates from the command line.
 - Static binaries, signed container images, SBOMs and checksums.
 
-[Unreleased]: https://github.com/treestack/homeddns/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/treestack/homeddns/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/treestack/homeddns/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/treestack/homeddns/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/treestack/homeddns/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/treestack/homeddns/compare/v0.6.0...v0.6.1

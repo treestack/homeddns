@@ -39,6 +39,7 @@ type statusRow struct {
 	SeenAgo      string
 	Changed      time.Time
 	ChangedAgo   string
+	Failure      *statusFailure
 }
 
 type statusAddress struct{ Family, Value string }
@@ -83,6 +84,7 @@ func statusHandler(store *status.Store, version string, now func() time.Time) ht
 				Hostname: e.Hostname, Label: badge[0], Class: badge[1],
 				Seen: e.Seen.UTC(), SeenAgo: ago(current, e.Seen),
 				Changed: e.Changed.UTC(), ChangedAgo: ago(current, e.Changed),
+				Failure: newStatusFailure(e, current),
 			}
 			for _, addr := range e.Addresses {
 				family := "IPv6"
@@ -170,18 +172,19 @@ type statusDocument struct {
 }
 
 type statusJSONRow struct {
-	Hostname   string     `json:"hostname"`
-	Status     string     `json:"status"`
-	Addresses  []string   `json:"addresses"`
-	LastUpdate time.Time  `json:"last_update"`
-	LastChange *time.Time `json:"last_change"`
+	Hostname    string       `json:"hostname"`
+	Status      string       `json:"status"`
+	Addresses   []string     `json:"addresses"`
+	LastUpdate  time.Time    `json:"last_update"`
+	LastChange  *time.Time   `json:"last_change"`
+	LastFailure *failureJSON `json:"last_failure"`
 }
 
 // writeStatusJSON writes the status history as JSON, in the page's order.
 func writeStatusJSON(w http.ResponseWriter, version string, started time.Time, entries []status.Entry) {
 	doc := statusDocument{Version: version, Started: started.UTC().Truncate(time.Second), Hostnames: []statusJSONRow{}}
 	for _, e := range entries {
-		row := statusJSONRow{Hostname: e.Hostname, Status: e.Status, Addresses: []string{}, LastUpdate: e.Seen.UTC().Truncate(time.Second)}
+		row := statusJSONRow{Hostname: e.Hostname, Status: e.Status, Addresses: []string{}, LastUpdate: e.Seen.UTC().Truncate(time.Second), LastFailure: newFailureJSON(e.LastFailure)}
 		for _, addr := range e.Addresses {
 			row.Addresses = append(row.Addresses, addr.String())
 		}

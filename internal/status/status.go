@@ -30,6 +30,47 @@ type Entry struct {
 	// the last good, zero if none was seen since the server started.
 	Seen    time.Time
 	Changed time.Time
+	// LastFailure is the most recent 911, kept after later successes;
+	// nil if none was recorded since the server started.
+	LastFailure *FailureInfo
+}
+
+// Outcome is what happened to one record of a failed update.
+type Outcome string
+
+// Record outcomes of a failed update.
+const (
+	Changed      Outcome = "changed"
+	Unchanged    Outcome = "unchanged"
+	Failed       Outcome = "failed"
+	NotAttempted Outcome = "not attempted"
+)
+
+// RecordOutcome is the result for one record of a failed update.
+type RecordOutcome struct {
+	Type   string // "A" or "AAAA"
+	Addr   netip.Addr
+	Result Outcome
+}
+
+// FailureInfo describes a recorded 911. Addr and Kind are set for an
+// address rejected as not public (Kind from a fixed list); Records lists
+// the records of a failure that reached the provider.
+type FailureInfo struct {
+	Time    time.Time
+	Reason  Reason
+	Addr    netip.Addr
+	Kind    string
+	Records []RecordOutcome
+}
+
+func (f *FailureInfo) clone() *FailureInfo {
+	if f == nil {
+		return nil
+	}
+	c := *f
+	c.Records = slices.Clone(f.Records)
+	return &c
 }
 
 // Store is safe for concurrent use. The zero value is not usable; use New.
@@ -52,8 +93,7 @@ func New(now func() time.Time) *Store {
 // Started returns when the store was created.
 func (s *Store) Started() time.Time { return s.started }
 
-// Record stores the result of an update that reached the provider. For
-// Failure the addresses are ignored and the stored ones kept.
+// Record stores a good or nochg result. The last failure is kept.
 func (s *Store) Record(hostname, result string, addresses []netip.Addr) {
 	now := s.now()
 	s.mu.Lock()
@@ -66,12 +106,39 @@ func (s *Store) Record(hostname, result string, addresses []netip.Addr) {
 	entry.Hostname = hostname
 	entry.Status = result
 	entry.Seen = now
-	if result != Failure {
-		entry.Addresses = slices.Clone(addresses)
-	}
+	entry.Addresses = slices.Clone(addresses)
 	if result == Good {
 		entry.Changed = now
 	}
+	s.entries[hostname] = entry
+}
+
+// RecordFailure stores a 911. It keeps the stored address of every
+// family not in changed and stores those in changed (records updated
+// before another one failed), which also sets the last change time; with
+// nothing changed the last change time is kept. failure.Time is set to now.
+func (s *Store) RecordFailure(hostname string, failure FailureInfo, changed []netip.Addr) {
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	entry, known := s.entries[hostname]
+	if !known && len(s.entries) >= MaxEntries {
+		s.evictOldest()
+	}
+	entry.Hostname = hostname
+	entry.Status = Failure
+	entry.Seen = now
+	for _, addr := range changed {
+		entry.Addresses = slices.DeleteFunc(entry.Addresses, func(a netip.Addr) bool { return a.Is4() == addr.Is4() })
+		entry.Addresses = append(entry.Addresses, addr)
+	}
+	if len(changed) > 0 {
+		entry.Changed = now
+	}
+	slices.SortStableFunc(entry.Addresses, ipv4First)
+	failure.Time = now
+	entry.LastFailure = failure.clone()
 	s.entries[hostname] = entry
 }
 
@@ -92,9 +159,22 @@ func (s *Store) Entries() []Entry {
 	entries := make([]Entry, 0, len(s.entries))
 	for _, entry := range s.entries {
 		entry.Addresses = slices.Clone(entry.Addresses)
+		entry.LastFailure = entry.LastFailure.clone()
 		entries = append(entries, entry)
 	}
 	s.mu.Unlock()
 	slices.SortFunc(entries, func(a, b Entry) int { return strings.Compare(a.Hostname, b.Hostname) })
 	return entries
+}
+
+// ipv4First orders IPv4 addresses before IPv6 addresses.
+func ipv4First(a, b netip.Addr) int {
+	switch {
+	case a.Is4() == b.Is4():
+		return 0
+	case a.Is4():
+		return -1
+	default:
+		return 1
+	}
 }

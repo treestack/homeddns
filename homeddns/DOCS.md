@@ -59,6 +59,9 @@ ddclient): <https://homeddns.readthedocs.io/en/latest/routers/>.
 | `nochg <addresses>` | records already had these addresses |
 | `notfqdn` | hostname missing or invalid |
 | `nohost` | hostname not in the allowlist |
-| `911` | the DNS provider failed; see the add-on log |
+| `911` | the address was rejected or the DNS provider failed; the status page shows why |
 
-Troubleshooting: <https://homeddns.readthedocs.io/en/latest/troubleshooting/>
+The status page at `https://<your-host>:8053/status` (log in with the router
+username and password) lists every hostname with its addresses, the last
+result and, after a `911`, the reason. Troubleshooting:
+<https://homeddns.readthedocs.io/en/latest/troubleshooting/>

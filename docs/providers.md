@@ -106,6 +106,6 @@ written again (answer `nochg`).
 
 netcup logs in once and reuses the API session, replacing it after 10 minutes
 of inactivity and retrying a rejected call once. A call rejected because of
-netcup's rate limit is not retried; the update answers `911` and the log
-mentions the rate limit. netcup records are addressed relative to the zone
+netcup's rate limit is not retried; the update answers `911`, the log
+mentions the rate limit and the status page shows `rate_limited`. netcup records are addressed relative to the zone
 (`@` for the apex).

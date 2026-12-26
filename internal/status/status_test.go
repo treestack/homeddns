@@ -67,7 +67,7 @@ func TestFailureKeepsAddresses(t *testing.T) {
 	s.Record("home.example.com", Good, []netip.Addr{addr1})
 	changed := c.t
 	c.advance(time.Minute)
-	s.Record("home.example.com", Failure, []netip.Addr{addr2})
+	s.RecordFailure("home.example.com", FailureInfo{Reason: ProviderError, Records: []RecordOutcome{{"A", addr2, Failed}}}, nil)
 	e := only(t, s)
 	if e.Status != Failure || e.Addresses[0] != addr1 || !e.Seen.Equal(c.t) || !e.Changed.Equal(changed) {
 		t.Fatalf("unexpected entry %+v", e)
@@ -109,5 +109,79 @@ func TestEntriesSortedAndCopied(t *testing.T) {
 	entries[0].Addresses[0] = addr2
 	if s.Entries()[0].Addresses[0] != addr1 {
 		t.Fatal("Entries exposes internal state")
+	}
+}
+
+var (
+	v4old = netip.MustParseAddr("198.51.0.10")
+	v4new = netip.MustParseAddr("198.51.0.20")
+	v6old = netip.MustParseAddr("2a01:4f8::1")
+	v6new = netip.MustParseAddr("2a01:4f8::2")
+)
+
+func TestRecordFailureKeepsUnchangedAndStoresChanged(t *testing.T) {
+	s, c := newStore()
+	s.Record("home.example.com", Good, []netip.Addr{v4old, v6old})
+	changedAt := c.t
+	c.advance(time.Minute)
+	outcomes := []RecordOutcome{{"A", v4new, Changed}, {"AAAA", v6new, Failed}}
+	s.RecordFailure("home.example.com", FailureInfo{Reason: Timeout, Records: outcomes}, []netip.Addr{v4new})
+
+	e := only(t, s)
+	if e.Status != Failure || !e.Seen.Equal(c.t) || !e.Changed.Equal(c.t) || e.Changed.Equal(changedAt) {
+		t.Errorf("status %q, seen %v, changed %v; want the change time of the partial failure", e.Status, e.Seen, e.Changed)
+	}
+	if len(e.Addresses) != 2 || e.Addresses[0] != v4new || e.Addresses[1] != v6old {
+		t.Errorf("addresses = %v, want [%v %v]", e.Addresses, v4new, v6old)
+	}
+	f := e.LastFailure
+	if f == nil || f.Reason != Timeout || !f.Time.Equal(c.t) || len(f.Records) != 2 || f.Records[1].Result != Failed {
+		t.Fatalf("last failure = %+v", f)
+	}
+}
+
+func TestRecordFailureForNewHostname(t *testing.T) {
+	s, _ := newStore()
+	s.RecordFailure("home.example.com", FailureInfo{Reason: AddressNotPublic, Addr: netip.MustParseAddr("100.64.1.2"), Kind: "carrier-grade NAT address (RFC 6598)"}, nil)
+	e := only(t, s)
+	if e.Status != Failure || len(e.Addresses) != 0 || !e.Changed.IsZero() {
+		t.Errorf("entry = %+v", e)
+	}
+	if e.LastFailure == nil || e.LastFailure.Reason != AddressNotPublic || e.LastFailure.Kind == "" {
+		t.Errorf("last failure = %+v", e.LastFailure)
+	}
+}
+
+func TestLastFailureSurvivesSuccess(t *testing.T) {
+	s, c := newStore()
+	s.RecordFailure("home.example.com", FailureInfo{Reason: RateLimited}, nil)
+	failedAt := c.t
+	c.advance(5 * time.Minute)
+	s.Record("home.example.com", Good, []netip.Addr{v4old})
+	e := only(t, s)
+	if e.Status != Good || e.LastFailure == nil || e.LastFailure.Reason != RateLimited || !e.LastFailure.Time.Equal(failedAt) {
+		t.Errorf("entry = %+v, last failure = %+v", e, e.LastFailure)
+	}
+}
+
+func TestLastFailureCopied(t *testing.T) {
+	s, _ := newStore()
+	s.RecordFailure("home.example.com", FailureInfo{Reason: Timeout, Records: []RecordOutcome{{"A", v4new, Failed}}}, nil)
+	e := only(t, s)
+	e.LastFailure.Records[0].Result = Changed
+	e.LastFailure.Reason = ProviderError
+	if again := only(t, s); again.LastFailure.Reason != Timeout || again.LastFailure.Records[0].Result != Failed {
+		t.Error("Entries returned shared failure data")
+	}
+}
+
+func TestFailuresRespectBound(t *testing.T) {
+	s, c := newStore()
+	for i := 0; i < MaxEntries+10; i++ {
+		c.advance(time.Second)
+		s.RecordFailure(fmt.Sprintf("h%03d.example.com", i), FailureInfo{Reason: AddressInvalid}, nil)
+	}
+	if got := len(s.Entries()); got != MaxEntries {
+		t.Errorf("%d entries, want %d", got, MaxEntries)
 	}
 }

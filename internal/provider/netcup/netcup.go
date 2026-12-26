@@ -151,7 +151,11 @@ func (c *Client) call(ctx context.Context, action string, param map[string]any, 
 			slog.Warn("netcup API rate limit exceeded", "action", action)
 		}
 		message := strings.TrimSpace(envelope.ShortMessage + " " + envelope.LongMessage)
-		return &apiError{action: action, code: envelope.StatusCode, message: message}
+		rejected := &apiError{action: action, code: envelope.StatusCode, message: message}
+		if envelope.StatusCode == statusRateLimited {
+			return provider.Failure(provider.RateLimited, rejected)
+		}
+		return rejected
 	}
 	if result == nil {
 		return nil
@@ -208,6 +212,12 @@ func (c *Client) login(ctx context.Context) error {
 		"apikey":         c.creds.apiKey,
 		"apipassword":    c.creds.password,
 	}, &data)
+	var rejected *apiError
+	if errors.As(err, &rejected) && rejected.code != statusRateLimited {
+		// The API answered and refused the login: wrong customer number,
+		// key or password. Transport errors are classified by the core.
+		return provider.Failure(provider.CredentialsRejected, err)
+	}
 	if err != nil {
 		return err
 	}
