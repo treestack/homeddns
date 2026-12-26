@@ -7,6 +7,23 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- `/status` shows why the last update of a hostname failed, and its JSON
+  has a new `last_failure` field: a reason from a fixed list (for example
+  `credentials_rejected`, `rate_limited`, `timeout` or `address_not_public`),
+  a fixed message and, for dual-stack updates, what happened to each record.
+  The provider's own error message stays in the log. Routers still get a
+  plain `911`.
+
+### Changed
+
+- A `911` for an unusable address (private, CGNAT, invalid) now appears on
+  `/status` for hostnames allowed by `ALLOWED_HOSTNAMES`, so
+  `homeddns_last_update_success` also turns 0 in that case.
+- If one record of a dual-stack update changed before the other failed, the
+  status page shows the changed record's new address instead of the old one.
+
 ## [0.7.1] - 2026-12-26
 
 ### Fixed

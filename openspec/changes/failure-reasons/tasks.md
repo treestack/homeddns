@@ -23,8 +23,8 @@
 
 ## 5. Changelog and verification
 
-- [ ] 5.1 Add an `Added` entry to `CHANGELOG.md` (failure reasons on the status page and in the JSON; rejected addresses now appear; partial updates store the changed address) and a note that `homeddns_last_update_success` is now 0 after an address rejection. Verify the entries sit under `Unreleased`.
-- [ ] 5.2 Run `mise run fmt:check`, `mise run test`, `mise run test:race`, `mise exec -- go vet ./...`, `mise exec -- go vet -tags live ./...`, `mise run vuln` and `openspec validate failure-reasons --strict`. Verify all pass.
+- [x] 5.1 Add an `Added` entry to `CHANGELOG.md` (failure reasons on the status page and in the JSON; rejected addresses now appear; partial updates store the changed address) and a note that `homeddns_last_update_success` is now 0 after an address rejection. Verify the entries sit under `Unreleased`.
+- [x] 5.2 Run `mise run fmt:check`, `mise run test`, `mise run test:race`, `mise exec -- go vet ./...`, `mise exec -- go vet -tags live ./...`, `mise run vuln` and `openspec validate failure-reasons --strict`. Verify all pass.
 
 ## Workflow follow-up
 
