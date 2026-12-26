@@ -1,0 +1,92 @@
+# Changelog
+
+All notable changes to HomeDDNS are listed here, newest first. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
+follow [Semantic Versioning](https://semver.org/); before 1.0, a minor
+version may contain breaking changes.
+
+## [Unreleased]
+
+## [0.6.0] - 2026-12-26
+
+### Added
+
+- Secret settings (passwords, keys and tokens) can be read from a file with
+  `<NAME>_FILE`, for example `AUTH_PASSWORD_FILE=/run/secrets/password`.
+- Changed secret files are applied without a restart, both the update
+  credentials and the provider credentials. `SECRET_RELOAD_INTERVAL` sets how
+  often they are checked (default 10 seconds, `0` turns reloading off).
+- `STATUS_USER_HEADER` lets an authenticating reverse proxy (for example
+  Traefik `forwardAuth` with oauth2-proxy, Authelia or Authentik) log you in
+  to the status page instead of Basic Auth. The header is honoured only from
+  `TRUSTED_PROXIES` and never on the update endpoints.
+- User documentation on [Read the Docs](https://homeddns.readthedocs.io/).
+
+### Changed
+
+- **Breaking:** `ALLOW_PRIVATE_IPS`, `CLEANUP_STALE_RECORD` and `SSL` accept
+  only `true`, `1`, `false`, `0` (any capitalisation) or an empty value. Any
+  other value, such as `yes` or `off`, now stops the server with an error
+  instead of silently meaning false. Home Assistant add-on options are not
+  affected.
+
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- Status page at `/status`: per hostname, the current addresses, the result
+  of the last update and when it was last updated and changed. The history is
+  kept in memory.
+
+## [0.4.0] - 2026-12-23
+
+### Added
+
+- Cloudflare DNS provider, also in the Home Assistant add-on.
+
+## [0.3.0] - 2026-12-23
+
+### Added
+
+- `LOG_FORMAT` with `auto`, `pretty`, `text` and `json` output, also as an
+  add-on option.
+- `homeddns help`, a startup line with the version, and the effective port in
+  the configuration summary.
+
+### Fixed
+
+- Server flags such as `--port` work without the `server` command.
+- `/nic/update/` with a trailing slash, as some routers send it, is accepted.
+
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- Home Assistant add-on.
+- Kubernetes manifests: a kustomize base with netcup and Route53 overlays.
+
+### Fixed
+
+- An options file with data after the JSON object is treated as invalid.
+- netcup: a request that times out no longer waits for the session.
+- Route53: removing one value from a record set with several values is
+  atomic.
+
+## [0.1.0] - 2026-12-22
+
+### Added
+
+- First release: dyndns2 and path-style update endpoints with Basic Auth and
+  a failed-login limit, A and AAAA records, hostname allowlist,
+  proxy-aware client address, optional TLS, and the netcup and AWS Route53
+  providers.
+- `homeddns update` for one-off updates from the command line.
+- Static binaries, signed container images, SBOMs and checksums.
+
+[Unreleased]: https://github.com/treestack/homeddns/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/treestack/homeddns/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/treestack/homeddns/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/treestack/homeddns/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/treestack/homeddns/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/treestack/homeddns/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/treestack/homeddns/releases/tag/v0.1.0

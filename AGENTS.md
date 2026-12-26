@@ -57,8 +57,14 @@ of them.
   tags; a maintainer does that.
 - **Commits** follow Conventional Commits (`feat:`, `fix:`, `docs:`,
   `chore:`, `ci:`, `test:`; scope optional, e.g. `feat(cloudflare):`). The
-  release changelog is generated from them and leaves out docs, test and
+  GitHub release notes are generated from them and leave out docs, test and
   chore commits. Commit per finished task group.
+- **Changelog.** Every pull request with a user-visible change adds an entry
+  to the `Unreleased` section of `CHANGELOG.md` (Keep a Changelog: Added,
+  Changed, Deprecated, Removed, Fixed, Security). Write for users, not
+  commits: what changed and what they need to do. Mark breaking changes with
+  **Breaking:**. Internal changes (CI, refactoring, tests, dependency bumps
+  without user effect) get no entry.
 - **Tests.** New behaviour gets a test that fails without the change.
   Providers are tested against an in-memory fake of their API and must pass
   `providertest.RunContract`. Tests that touch a real service use the `live`
@@ -83,7 +89,9 @@ of them.
 A release is a pushed `vX.Y.Z` tag. Before it, `newTag` in
 `deploy/kubernetes/base/kustomization.yaml` and `version` in
 `homeddns/config.yaml` must equal the version (`TAG=vX.Y.Z mise run
-release:versions` checks it). See README → Releasing.
+release:versions` checks it), and the `Unreleased` entries in
+`CHANGELOG.md` must be moved under a `## [X.Y.Z] - YYYY-MM-DD` heading with
+the compare links at the bottom updated. See README → Releasing.
 
 ## Documentation
 
