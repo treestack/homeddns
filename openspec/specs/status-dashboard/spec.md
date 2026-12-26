@@ -7,7 +7,7 @@ A browser page that shows, per hostname, the addresses HomeDDNS last set, the re
 ## Requirements
 
 ### Requirement: Update history in memory
-The server SHALL remember, per normalised hostname, the result of the last update that reached the provider or was rejected for its address: its addresses, its status, the time of that update and the time of the last `good`. It SHALL keep this in memory only; a restart SHALL start empty.
+The server SHALL remember, per normalised hostname, the result of the last update that reached the provider or was rejected for its address: its addresses, its status, the time of that update and the time a record last changed. It SHALL keep this in memory only; a restart SHALL start empty.
 
 #### Scenario: Good update recorded
 - **WHEN** an update sets `home.example.com` to `198.51.0.10` and answers `good`
@@ -18,11 +18,11 @@ The server SHALL remember, per normalised hostname, the result of the last updat
 - **THEN** the history shows last update 10:05 and last change 10:00
 
 ### Requirement: Failed updates in history
-A `911` SHALL update the status and the time of the last update and keep the last change time. It SHALL keep the stored address of every record that was not changed, and store the new address of a record that was changed before another record failed. A `911` for an unusable address SHALL be recorded once the hostname passed validation and `ALLOWED_HOSTNAMES`. `nohost` and `notfqdn` SHALL NOT be recorded.
+A `911` SHALL update the status and the time of the last update. It SHALL keep the stored address of every record that was not changed, and store the new address of a record that was changed before another record failed, setting the last change time; otherwise the last change time SHALL be kept. A `911` for an unusable address SHALL be recorded once the hostname passed validation and `ALLOWED_HOSTNAMES`. `nohost` and `notfqdn` SHALL NOT be recorded.
 
 #### Scenario: Provider failure
 - **WHEN** `home.example.com` was set to `198.51.0.10` and a later update fails with `911`
-- **THEN** the history shows `198.51.0.10`, status `911` and the time of the failed update
+- **THEN** the history shows `198.51.0.10`, status `911`, the time of the failed update, and the earlier last change time
 
 #### Scenario: Rejected hostname
 - **WHEN** an update answers `nohost` or `notfqdn`
@@ -33,8 +33,8 @@ A `911` SHALL update the status and the time of the last update and keep the las
 - **THEN** the router gets `911`, and the history shows `198.51.0.10` with status `911`
 
 #### Scenario: IPv4 changed, IPv6 failed
-- **WHEN** `home.example.com` holds `198.51.0.10` and `2a01:4f8::1`, and an update to `198.51.0.20` and `2a01:4f8::2` changes the A record and then fails on the AAAA record
-- **THEN** the history shows `198.51.0.20` and `2a01:4f8::1` with status `911`
+- **WHEN** `home.example.com` holds `198.51.0.10` and `2a01:4f8::1` since 10:00, and an update at 10:05 to `198.51.0.20` and `2a01:4f8::2` changes the A record and then fails on the AAAA record
+- **THEN** the history shows `198.51.0.20` and `2a01:4f8::1` with status `911`, last update 10:05 and last change 10:05
 
 ### Requirement: Bounded history
 The history SHALL hold at most 256 hostnames. When a new hostname would exceed the limit, the entry whose last update is oldest SHALL be dropped.
