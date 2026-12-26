@@ -7,6 +7,10 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- The status page shows the running HomeDDNS version in its footer.
+
 ## [0.6.1] - 2026-12-26
 
 ### Added

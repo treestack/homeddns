@@ -412,7 +412,7 @@ func TestStatusPageEscapesHostnames(t *testing.T) {
 	store := status.New(nil)
 	store.Record("<b>x</b>.example.com", status.Good, nil)
 	rec := httptest.NewRecorder()
-	statusHandler(store, time.Now).ServeHTTP(rec, httptest.NewRequest("GET", "/status", nil))
+	statusHandler(store, "", time.Now).ServeHTTP(rec, httptest.NewRequest("GET", "/status", nil))
 	if strings.Contains(rec.Body.String(), "<b>x</b>") {
 		t.Fatal("hostname not escaped")
 	}
@@ -427,5 +427,23 @@ func TestAgo(t *testing.T) {
 		if got := ago(now, now.Add(-d)); got != want {
 			t.Errorf("ago(%v) = %q, want %q", d, got, want)
 		}
+	}
+}
+
+func TestStatusPageShowsVersion(t *testing.T) {
+	rec := httptest.NewRecorder()
+	statusHandler(status.New(nil), "0.6.1", time.Now).ServeHTTP(rec, httptest.NewRequest("GET", "/status", nil))
+	if !strings.Contains(rec.Body.String(), "Version 0.6.1") {
+		t.Fatalf("version missing from status page:\n%s", rec.Body.String())
+	}
+}
+
+func TestHealthShowsNoVersion(t *testing.T) {
+	config := testConfig(providertest.NewFake(), "")
+	config.Version = "0.6.1"
+	rec := httptest.NewRecorder()
+	Handler(config).ServeHTTP(rec, httptest.NewRequest("GET", "/health", nil))
+	if body := rec.Body.String(); body != "OK\n" {
+		t.Fatalf("/health body = %q, want %q", body, "OK\n")
 	}
 }

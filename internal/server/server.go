@@ -44,6 +44,8 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	// StatusUserHeader authenticates /status requests from trusted proxies.
 	StatusUserHeader string
+	// Version is shown on the status page.
+	Version string
 
 	// Service applies updates; its Provider is closed when Run returns.
 	Service *update.Service
@@ -72,7 +74,7 @@ func Handler(config Config) http.Handler {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "OK")
 	})
-	mux.Handle("/status", auth.Middleware(statusAuth, statusHandler(config.Service.Status, time.Now)))
+	mux.Handle("/status", auth.Middleware(statusAuth, statusHandler(config.Service.Status, config.Version, time.Now)))
 	standard := protect(updateHandler(config.Service, resolver, true))
 	mux.Handle("/nic/update", standard)
 	mux.Handle("/nic/update/", standard) // trailing slash, as some routers send it

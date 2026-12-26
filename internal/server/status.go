@@ -21,6 +21,7 @@ var statusPage = template.Must(template.New("status").Parse(statusHTML))
 type statusView struct {
 	Started   time.Time
 	Uptime    string
+	Version   string
 	Mood      string // body class: "", "failing" or "empty"
 	Failing   int
 	LatestAgo string
@@ -46,7 +47,7 @@ var statusBadges = map[string][2]string{
 }
 
 // statusHandler serves the status page; store may be nil (empty page).
-func statusHandler(store *status.Store, now func() time.Time) http.Handler {
+func statusHandler(store *status.Store, version string, now func() time.Time) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
@@ -54,7 +55,7 @@ func statusHandler(store *status.Store, now func() time.Time) http.Handler {
 			return
 		}
 		current := now()
-		view := statusView{Started: current}
+		view := statusView{Started: current, Version: version}
 		var entries []status.Entry
 		if store != nil {
 			view.Started = store.Started()

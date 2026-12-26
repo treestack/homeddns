@@ -27,7 +27,8 @@ Open `https://dyndns.example.com/status` in a browser and log in with the
 update credentials. It lists every hostname updated since the server
 started: its current addresses, whether the last update changed the
 records, was already up to date or failed, and when the hostname was last
-updated and last changed. The page refreshes every minute.
+updated and last changed. The page refreshes every minute; its footer shows
+the running HomeDDNS version.
 
 The history is kept in memory only: after a restart the page is empty until
 each router sends its next update. Requests rejected before reaching the

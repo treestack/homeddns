@@ -263,6 +263,7 @@ func runServer(e env, args []string) error {
 		Credentials:      credentials,
 		TrustedProxies:   cfg.TrustedProxies,
 		StatusUserHeader: cfg.StatusUserHeader,
+		Version:          version,
 		Service: &update.Service{
 			Provider:           p,
 			Domain:             cfg.Domain,
