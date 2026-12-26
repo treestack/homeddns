@@ -128,8 +128,8 @@ func TestRecordFailureKeepsUnchangedAndStoresChanged(t *testing.T) {
 	s.RecordFailure("home.example.com", FailureInfo{Reason: Timeout, Records: outcomes}, []netip.Addr{v4new})
 
 	e := only(t, s)
-	if e.Status != Failure || !e.Seen.Equal(c.t) || !e.Changed.Equal(changedAt) {
-		t.Errorf("status %q, seen %v, changed %v", e.Status, e.Seen, e.Changed)
+	if e.Status != Failure || !e.Seen.Equal(c.t) || !e.Changed.Equal(c.t) || e.Changed.Equal(changedAt) {
+		t.Errorf("status %q, seen %v, changed %v; want the change time of the partial failure", e.Status, e.Seen, e.Changed)
 	}
 	if len(e.Addresses) != 2 || e.Addresses[0] != v4new || e.Addresses[1] != v6old {
 		t.Errorf("addresses = %v, want [%v %v]", e.Addresses, v4new, v6old)

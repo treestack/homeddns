@@ -50,8 +50,10 @@ too, once the hostname passed `ALLOWED_HOSTNAMES`.
 For a dual-stack update the page says what happened to each record, for
 example "IPv4 updated to 198.51.0.20; IPv6 2a01:4f8::2 failed. The DNS
 provider did not answer in time." A record changed before the other one
-failed shows its new address; every other record keeps the address shown
-before. The router still just gets `911`.
+failed shows its new address and counts as a change for "changed … ago";
+every other record keeps the address shown before. The router's response
+does not change: `911` with the addresses on `/nic/update` for provider
+failures, a bare `911` otherwise.
 The page is self-contained: it loads nothing external, runs no script, and is
 sent with `Cache-Control: no-store` and a Content-Security-Policy that forbids
 scripts and framing.
@@ -76,7 +78,7 @@ curl -u dyndns:secret -H 'Accept: application/json' https://dyndns.example.com/s
       "last_update": "2026-12-26T12:00:00Z",
       "last_change": "2026-12-26T12:00:00Z",
       "last_failure": {
-        "time": "2026-12-26T09:30:00Z",
+        "time": "2026-12-26T11:45:00Z",
         "reason": "timeout",
         "message": "The DNS provider did not answer in time.",
         "records": [

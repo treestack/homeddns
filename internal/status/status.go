@@ -114,9 +114,9 @@ func (s *Store) Record(hostname, result string, addresses []netip.Addr) {
 }
 
 // RecordFailure stores a 911. It keeps the stored address of every
-// family not in changed, stores those in changed (records updated before
-// another one failed) and keeps the last change time. failure.Time is set
-// to now.
+// family not in changed and stores those in changed (records updated
+// before another one failed), which also sets the last change time; with
+// nothing changed the last change time is kept. failure.Time is set to now.
 func (s *Store) RecordFailure(hostname string, failure FailureInfo, changed []netip.Addr) {
 	now := s.now()
 	s.mu.Lock()
@@ -132,6 +132,9 @@ func (s *Store) RecordFailure(hostname string, failure FailureInfo, changed []ne
 	for _, addr := range changed {
 		entry.Addresses = slices.DeleteFunc(entry.Addresses, func(a netip.Addr) bool { return a.Is4() == addr.Is4() })
 		entry.Addresses = append(entry.Addresses, addr)
+	}
+	if len(changed) > 0 {
+		entry.Changed = now
 	}
 	slices.SortStableFunc(entry.Addresses, ipv4First)
 	failure.Time = now

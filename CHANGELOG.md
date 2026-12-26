@@ -24,7 +24,9 @@ version may contain breaking changes.
   `/status` for hostnames allowed by `ALLOWED_HOSTNAMES`, so
   `homeddns_last_update_success` also turns 0 in that case.
 - If one record of a dual-stack update changed before the other failed, the
-  status page shows the changed record's new address instead of the old one.
+  status page shows the changed record's new address instead of the old one,
+  and the change time (`last_change`,
+  `homeddns_last_change_timestamp_seconds`) moves to that update.
 
 ## [0.7.1] - 2026-12-26
 

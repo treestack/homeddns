@@ -31,15 +31,17 @@ a Home Assistant add-on, on Kubernetes or as a single static binary.
       ghcr.io/treestack/homeddns:latest
     ```
 
-3. Send a test update with a public address:
+3. Send a test update with your public IPv4 address (`curl -4
+   https://api.ipify.org` shows it):
 
     ```sh
     curl -u dyndns:a-long-random-password \
-      "http://localhost:8053/nic/update?hostname=home.example.com&myip=198.51.100.7"
+      "http://localhost:8053/nic/update?hostname=home.example.com&myip=<your public IPv4>"
     ```
 
-    The answer `good 198.51.100.7` means the record was written; the same
-    request again answers `nochg 198.51.100.7`.
+    The answer `good <address>` means the record was written; the same
+    request again answers `nochg <address>`. A private, CGNAT or
+    documentation address is rejected with `911`.
 4. Check the record: `dig +short home.example.com`.
 5. [Configure your router](routers.md) to send updates from now on.
 
