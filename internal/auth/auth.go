@@ -24,6 +24,11 @@ type Config struct {
 	// UserHeader, if set, names a header that authenticates the request
 	// when a trusted proxy (per Resolver) sends it with a non-empty value.
 	UserHeader string
+	// UserHeaderPath is the only path, as sent (not percent-decoded), on
+	// which UserHeader is honoured. Go's router serves "/%73tatus" as
+	// "/status", but a proxy matching the raw path would not apply its
+	// login there. Empty means the header is never honoured.
+	UserHeaderPath string
 }
 
 // Middleware requires HTTP Basic credentials matching config, or the
@@ -46,7 +51,8 @@ func Middleware(config Config, next http.Handler) http.Handler {
 			return
 		}
 
-		if config.UserHeader != "" && config.Resolver.PeerTrusted(r) {
+		if config.UserHeader != "" && config.UserHeaderPath != "" &&
+			r.URL.EscapedPath() == config.UserHeaderPath && config.Resolver.PeerTrusted(r) {
 			if proxyUser := strings.TrimSpace(r.Header.Get(config.UserHeader)); proxyUser != "" {
 				// Deliberately no Limiter.Reset: only a correct password
 				// proves the client stopped guessing.

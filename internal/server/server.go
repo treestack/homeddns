@@ -65,6 +65,7 @@ func Handler(config Config) http.Handler {
 	// Only the status page honours the proxy user header.
 	statusAuth := authConfig
 	statusAuth.UserHeader = config.StatusUserHeader
+	statusAuth.UserHeaderPath = "/status"
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {

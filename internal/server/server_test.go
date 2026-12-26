@@ -387,6 +387,17 @@ func TestStatusUserHeader(t *testing.T) {
 	if code := get("/status", "198.51.0.99:4711"); code != 401 {
 		t.Errorf("/status from untrusted peer = %d, want 401", code)
 	}
+	if code := get("/%73tatus", "10.0.0.2:4711"); code != 401 {
+		t.Errorf("/%%73tatus with header = %d, want 401", code)
+	}
+	req := httptest.NewRequest("GET", "/%73tatus", nil)
+	req.RemoteAddr = "10.0.0.2:4711"
+	req.SetBasicAuth("dyndns", "pw")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "<title>HomeDDNS</title>") {
+		t.Errorf("/%%73tatus with Basic credentials = %d, want 200 with the status page", rec.Code)
+	}
 	for _, target := range []string{"/nic/update?hostname=home.example.com&myip=198.51.0.10", "/home.example.com"} {
 		if code := get(target, "10.0.0.2:4711"); code != 401 {
 			t.Errorf("%s with header = %d, want 401", target, code)

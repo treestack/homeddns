@@ -7,6 +7,8 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-26
+
 ### Added
 
 - Documentation: logging in to the status page with Keycloak through
@@ -16,6 +18,20 @@ version may contain breaking changes.
 
 - Documentation: the Authelia example for the status page pointed at port
   8053 instead of the Service port 80.
+
+### Security
+
+- The failed-login limit counts IPv6 clients per /64 network instead of per
+  address, so a client can no longer get around it by using a new address
+  for every guess. IPv6 clients in the same /64, usually one home network,
+  now share a counter. The limiter tracks at most 4096 clients, which also
+  keeps the work per failed login small during a flood.
+- `STATUS_USER_HEADER` is accepted only when the request path is literally
+  `/status`. Before, a percent-encoded spelling such as `/%73tatus` also
+  reached the status page, and a reverse proxy that did not match it to its
+  `/status` login route could pass a client's own header through. Also
+  remove the header on your proxy's other routes to HomeDDNS; the Traefik
+  examples in the docs now show how.
 
 ## [0.6.0] - 2026-12-26
 
@@ -93,7 +109,8 @@ version may contain breaking changes.
 - `homeddns update` for one-off updates from the command line.
 - Static binaries, signed container images, SBOMs and checksums.
 
-[Unreleased]: https://github.com/treestack/homeddns/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/treestack/homeddns/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/treestack/homeddns/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/treestack/homeddns/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/treestack/homeddns/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/treestack/homeddns/compare/v0.3.0...v0.4.0

@@ -56,8 +56,12 @@ this setting.
 
 With Traefik, give `/status` its own route with a `forwardAuth` middleware
 and list the header in `authResponseHeaders`, so Traefik replaces whatever a
-client sends with the value from the auth server. This example uses
-Authelia:
+client sends with the value from the auth server. On the route for the
+routers, remove the header with a `headers` middleware: then a value a client
+sends never reaches HomeDDNS, even on a request that the `/status` route
+does not match. (HomeDDNS itself accepts the header only on a request whose
+path is literally `/status`, not a percent-encoded spelling such as
+`/%73tatus`.) This example uses Authelia:
 
 ```yaml
 apiVersion: traefik.io/v1alpha1
@@ -70,6 +74,16 @@ spec:
     authResponseHeaders:
       - Remote-User
 ---
+# An empty value removes the header from the request.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-remote-user
+spec:
+  headers:
+    customRequestHeaders:
+      Remote-User: ""
+---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -80,6 +94,8 @@ spec:
     # Routers: update endpoints with Basic Auth, no proxy login.
     - match: Host(`dyndns.example.com`)
       kind: Rule
+      middlewares:
+        - name: strip-remote-user
       services:
         - name: homeddns
           port: 80
@@ -160,6 +176,16 @@ spec:
     authResponseHeaders:
       - X-Auth-Request-User
 ---
+# For the router Ingress: an empty value removes the header from the request.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-auth-request-user
+spec:
+  headers:
+    customRequestHeaders:
+      X-Auth-Request-User: ""
+---
 # /status behind the login; more specific than the "/" route of the routers.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -201,7 +227,10 @@ STATUS_USER_HEADER=X-Auth-Request-User
 TRUSTED_PROXIES=10.42.0.0/16   # the pod network Traefik runs in, k3s default
 ```
 
-Add TLS to both Ingresses as for the router Ingress.
+Add TLS to both Ingresses as for the router Ingress, and add
+`homeddns-strip-auth-request-user@kubernetescrd` to the
+`traefik.ingress.kubernetes.io/router.middlewares` annotation of the router
+Ingress, so a client cannot send its own `X-Auth-Request-User` to HomeDDNS.
 
 Then check that opening `/status` in a private window takes you to the
 proxy's login page. Every address in `TRUSTED_PROXIES` can claim any user
@@ -219,7 +248,7 @@ HomeDDNS with a NetworkPolicy.
 | `nohost` | 403 | hostname not in `ALLOWED_HOSTNAMES` |
 | `911` | 200 | invalid or non-public address, or DNS provider error (then with addresses) |
 | — | 401 | missing or wrong credentials |
-| — | 429 | 10 failed logins from this client within 15 minutes; `Retry-After: 900` |
+| — | 429 | 10 failed logins from this client (IPv6: its /64) within 15 minutes; `Retry-After: 900` |
 | — | 405 | method other than GET |
 
 The path style endpoint answers only the status word, without addresses.
