@@ -24,7 +24,17 @@ Settings → Internet → your WAN → Dynamic DNS → Create New:
 - **Service:** `custom`
 - **Hostname:** `home.example.com`
 - **Username / Password:** your credentials
-- **Server:** `dyndns.example.com:8053/nic/update?hostname=%h&myip=%i`
+- **Server / Update URL:** `dyndns.example.com:8053/nic/update?hostname=%h&myip=%i`
+
+Enter the server without `https://`: UniFi passes the field to inadyn,
+which then tries to resolve `https` as a hostname (`Failed resolving
+hostname https` in the log). inadyn uses HTTPS on port 443 by default; add
+a port only if HomeDDNS listens on another one.
+
+`%i` is the router's IPv4 address; as of UniFi Network 11.1, the Dynamic
+DNS entry has no IPv6 option. Without a public IPv4 (CGNAT, DS-Lite), use an
+IPv6-only hostname for HomeDDNS instead:
+[When the router can't send its IPv6 address](reaching.md#when-the-router-cant-send-its-ipv6-address).
 
 ## OpenWrt
 

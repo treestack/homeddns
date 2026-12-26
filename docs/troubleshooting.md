@@ -26,7 +26,7 @@ line from the same moment has the provider's own error message.
 | Reason | What to check |
 |---|---|
 | `address_not_public` | HomeDDNS got a private or CGNAT address: the router reaches it inside the LAN without sending `myip`, or the connection has no public IPv4 (see [Reaching HomeDDNS](reaching.md)). |
-| `address_invalid` | The router sent something that is not an address, an IPv4 address in `myipv6`, or two addresses of one family; check the update URL's placeholders. |
+| `address_invalid` | The router sent something that is not an address, an IPv4 address in `myipv6`, or two addresses of one family; check the update URL's placeholders. A router that only fills in its IPv4 address cannot send `myipv6`; see [When the router can't send its IPv6 address](reaching.md#when-the-router-cant-send-its-ipv6-address). |
 | `client_address_unknown` | No `myip` was sent and the client's address could not be read, usually a malformed `X-Forwarded-For` from a proxy in `TRUSTED_PROXIES`. |
 | `credentials_rejected` | The provider refused the credentials or the token lacks permission: the netcup customer number, API key and password; the Route53 IAM policy (`AccessDenied` in the log names the action); the Cloudflare token's DNS edit permission for the zone. |
 | `rate_limited` | The provider's API limit was reached; HomeDDNS does not retry. Lower the update frequency of your router. |
