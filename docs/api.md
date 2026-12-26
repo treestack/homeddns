@@ -43,6 +43,34 @@ The page is self-contained: it loads nothing external, runs no script, and is
 sent with `Cache-Control: no-store` and a Content-Security-Policy that forbids
 scripts and framing.
 
+Scripts and monitoring tools (Uptime Kuma, a Home Assistant `rest` sensor)
+can ask for the same data as JSON with `Accept: application/json`; browsers
+always get the page:
+
+```sh
+curl -u dyndns:secret -H 'Accept: application/json' https://dyndns.example.com/status
+```
+
+```json
+{
+  "version": "0.6.1",
+  "started": "2026-12-26T11:00:00Z",
+  "hostnames": [
+    {
+      "hostname": "home.example.com",
+      "status": "good",
+      "addresses": ["198.51.0.10", "2a01:4f8:1:2::10"],
+      "last_update": "2026-12-26T12:00:00Z",
+      "last_change": "2026-12-26T12:00:00Z"
+    }
+  ]
+}
+```
+
+`status` is the word of the last update (`good`, `nochg` or `911`), times are
+UTC, and `last_change` is `null` until a change was seen since the server
+started.
+
 ### Behind an authenticating proxy
 
 To log in to the status page through your reverse proxy instead (for example

@@ -9,8 +9,8 @@
 
 ## 2. JSON status
 
-- [ ] 2.1 Build one status view and render it as HTML or JSON, depending on `Accept` (JSON when it names `application/json` and not `text/html`). Send `Vary: Accept` and `Cache-Control: no-store` on both. Verify with server tests for every scenario of "Status as JSON", and that the HTML tests still pass.
-- [ ] 2.2 Document the JSON status in the Status page section of `docs/api.md` with a `curl` example and the field list. Verify the example matches the test output.
+- [x] 2.1 Build one status view and render it as HTML or JSON, depending on `Accept` (JSON when it names `application/json` and not `text/html`). Send `Vary: Accept` and `Cache-Control: no-store` on both. Verify with server tests for every scenario of "Status as JSON", and that the HTML tests still pass.
+- [x] 2.2 Document the JSON status in the Status page section of `docs/api.md` with a `curl` example and the field list. Verify the example matches the test output.
 
 ## 3. Health command and image health check
 

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -535,5 +536,107 @@ func TestMetricsCountBlockedRequests(t *testing.T) {
 	}
 	if !strings.Contains(body, `homeddns_updates_total{result="nohost"} 0`+"\n") {
 		t.Errorf("rejected requests counted as updates:\n%s", body)
+	}
+}
+
+func statusRequest(t *testing.T, handler http.Handler, accept string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest("GET", "/status", nil)
+	req.RemoteAddr = "198.51.0.99:4711"
+	req.SetBasicAuth("dyndns", "pw")
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+type statusJSONDoc struct {
+	Version   string `json:"version"`
+	Started   string `json:"started"`
+	Hostnames []struct {
+		Hostname   string   `json:"hostname"`
+		Status     string   `json:"status"`
+		Addresses  []string `json:"addresses"`
+		LastUpdate string   `json:"last_update"`
+		LastChange *string  `json:"last_change"`
+	} `json:"hostnames"`
+}
+
+func TestStatusJSON(t *testing.T) {
+	config, fake := metricsConfig(t)
+	config.Service.Allowlist = nil
+	handler := Handler(config)
+	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", "198.51.0.99:4711", true)
+	// A second nochg-only hostname: the record already exists with this address.
+	if _, err := fake.Upsert(context.Background(), "example.com", provider.Record{Name: "quiet.example.com", Type: "A", Value: "198.51.0.20", TTL: 60}); err != nil {
+		t.Fatal(err)
+	}
+	call(handler, "GET", "/nic/update?hostname=quiet.example.com&myip=198.51.0.20", "198.51.0.99:4711", true)
+
+	rec := statusRequest(t, handler, "application/json")
+	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("status = %d, Content-Type = %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if rec.Header().Get("Vary") != "Accept" || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("Vary = %q, Cache-Control = %q", rec.Header().Get("Vary"), rec.Header().Get("Cache-Control"))
+	}
+	var doc statusJSONDoc
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, rec.Body.String())
+	}
+	if doc.Version != "0.6.1" || !strings.HasSuffix(doc.Started, "Z") || len(doc.Hostnames) != 2 {
+		t.Fatalf("unexpected document: %+v", doc)
+	}
+	home, quiet := doc.Hostnames[0], doc.Hostnames[1]
+	if home.Hostname != "home.example.com" || home.Status != "good" || len(home.Addresses) != 1 || home.Addresses[0] != "198.51.0.10" {
+		t.Errorf("home entry = %+v", home)
+	}
+	if home.LastChange == nil || !strings.HasSuffix(home.LastUpdate, "Z") {
+		t.Errorf("home times = %q, %v", home.LastUpdate, home.LastChange)
+	}
+	if quiet.Hostname != "quiet.example.com" || quiet.Status != "nochg" || quiet.LastChange != nil {
+		t.Errorf("quiet entry = %+v", quiet)
+	}
+	if strings.Contains(doc.Started, ".") || strings.Contains(home.LastUpdate, ".") {
+		t.Errorf("times not in whole seconds: %q, %q", doc.Started, home.LastUpdate)
+	}
+	if !strings.Contains(rec.Body.String(), `"last_change":null`) {
+		t.Errorf("last_change not null: %s", rec.Body.String())
+	}
+}
+
+func TestStatusJSONEmpty(t *testing.T) {
+	config, _ := metricsConfig(t)
+	rec := statusRequest(t, Handler(config), "application/json")
+	if !strings.Contains(rec.Body.String(), `"hostnames":[]`) {
+		t.Fatalf("empty history not an empty list: %s", rec.Body.String())
+	}
+}
+
+func TestStatusNegotiation(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	tests := []struct {
+		accept string
+		json   bool
+	}{
+		{"", false},
+		{"text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8", false},
+		{"*/*", false},
+		{"application/json", true},
+		{"Application/JSON; charset=utf-8", true},
+		{"application/json, text/plain", true},
+	}
+	for _, test := range tests {
+		rec := statusRequest(t, handler, test.accept)
+		gotJSON := strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json")
+		if gotJSON != test.json {
+			t.Errorf("Accept %q: JSON = %v, want %v", test.accept, gotJSON, test.json)
+		}
+		if rec.Header().Get("Vary") != "Accept" {
+			t.Errorf("Accept %q: Vary = %q", test.accept, rec.Header().Get("Vary"))
+		}
 	}
 }
