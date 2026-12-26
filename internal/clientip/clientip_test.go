@@ -96,6 +96,34 @@ func TestNonPublicReason(t *testing.T) {
 	}
 }
 
+func TestPeerTrusted(t *testing.T) {
+	trusted, _ := ParsePrefixes("10.0.0.0/8")
+	resolver := Resolver{Trusted: trusted}
+	tests := []struct {
+		name      string
+		remote    string
+		forwarded string
+		want      bool
+	}{
+		{"trusted peer", "10.0.0.2:4711", "", true},
+		{"untrusted peer", "203.0.0.5:4711", "", false},
+		{"untrusted peer forwarding a trusted address", "203.0.0.5:4711", "10.0.0.2", false},
+		{"unparsable peer", "garbage", "", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/status", nil)
+			req.RemoteAddr = test.remote
+			if test.forwarded != "" {
+				req.Header.Set("X-Forwarded-For", test.forwarded)
+			}
+			if got := resolver.PeerTrusted(req); got != test.want {
+				t.Fatalf("PeerTrusted = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
 func TestResolve(t *testing.T) {
 	trusted, _ := ParsePrefixes("10.0.0.0/8,fd00::/8")
 	tests := []struct {

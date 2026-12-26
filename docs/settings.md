@@ -14,6 +14,7 @@ listed under [Provider setup](providers.md).
 | `ALLOWED_HOSTNAMES` | all | comma-separated hostnames; `*.suffix` allows every name below `suffix` |
 | `DNS_TTL` | `60` | record TTL in seconds (positive) |
 | `TRUSTED_PROXIES` | — | comma-separated CIDRs/addresses whose `X-Forwarded-For` is trusted |
+| `STATUS_USER_HEADER` | — | header from a trusted proxy that logs in to the status page, e.g. `Remote-User`; see [Behind an authenticating proxy](api.md#behind-an-authenticating-proxy). Not available in the add-on |
 | `ALLOW_PRIVATE_IPS` | `false` | accept non-public addresses |
 | `CLEANUP_STALE_RECORD` | `false` | after an update of one address family, delete the other family's record |
 | `SSL` | `false` | serve HTTPS |

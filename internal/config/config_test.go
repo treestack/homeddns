@@ -55,7 +55,7 @@ func TestDefaults(t *testing.T) {
 	}
 	if config.Port != 8053 || config.TTL != 60 || config.TLS || config.Provider != "netcup_ccp" ||
 		config.Domain != "" || len(config.AllowedHostnames) != 0 || len(config.TrustedProxies) != 0 ||
-		config.AllowPrivateIPs || config.CleanupStaleRecord ||
+		config.AllowPrivateIPs || config.CleanupStaleRecord || config.StatusUserHeader != "" ||
 		config.CertFile != "/ssl/fullchain.pem" || config.KeyFile != "/ssl/privkey.pem" {
 		t.Errorf("unexpected defaults: %+v", config)
 	}
@@ -150,6 +150,21 @@ func TestInvalidValues(t *testing.T) {
 	_, err := Load(testRegistry(), env(map[string]string{"TRUSTED_PROXIES": "10.0.0.0/8,not-an-ip"}))
 	if err == nil || !strings.Contains(err.Error(), "not-an-ip") {
 		t.Errorf("TRUSTED_PROXIES error does not name the entry: %v", err)
+	}
+}
+
+func TestStatusUserHeader(t *testing.T) {
+	captureLogs(t)
+	config, err := Load(testRegistry(), env(map[string]string{"STATUS_USER_HEADER": " remote-user "}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.StatusUserHeader != "Remote-User" {
+		t.Errorf("StatusUserHeader = %q, want Remote-User", config.StatusUserHeader)
+	}
+	_, err = Load(testRegistry(), env(map[string]string{"STATUS_USER_HEADER": "Remote User"}))
+	if err == nil || !strings.Contains(err.Error(), "STATUS_USER_HEADER") {
+		t.Errorf("invalid header name: err = %v, want error naming STATUS_USER_HEADER", err)
 	}
 }
 

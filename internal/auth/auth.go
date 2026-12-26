@@ -21,11 +21,14 @@ type Config struct {
 	Resolver clientip.Resolver
 	// Limiter counts failed logins; it must not be nil.
 	Limiter *Limiter
+	// UserHeader, if set, names a header that authenticates the request
+	// when a trusted proxy (per Resolver) sends it with a non-empty value.
+	UserHeader string
 }
 
-// Middleware requires HTTP Basic credentials matching config before
-// passing a request to next. Clients over the failure limit get 429 even
-// with valid credentials.
+// Middleware requires HTTP Basic credentials matching config, or the
+// configured user header from a trusted proxy, before passing a request to
+// next. Clients over the failure limit get 429 even with valid credentials.
 func Middleware(config Config, next http.Handler) http.Handler {
 	credentials := config.Credentials
 	if credentials == nil {
@@ -41,6 +44,16 @@ func Middleware(config Config, next http.Handler) http.Handler {
 			w.Header().Set("Retry-After", strconv.Itoa(int(Window.Seconds())))
 			http.Error(w, "429 Too Many Requests", http.StatusTooManyRequests)
 			return
+		}
+
+		if config.UserHeader != "" && config.Resolver.PeerTrusted(r) {
+			if proxyUser := strings.TrimSpace(r.Header.Get(config.UserHeader)); proxyUser != "" {
+				// Deliberately no Limiter.Reset: only a correct password
+				// proves the client stopped guessing.
+				slog.Debug("authenticated by proxy header", "user", proxyUser, "client", client.String())
+				next.ServeHTTP(w, r)
+				return
+			}
 		}
 
 		user, password, ok := parseBasic(r.Header.Get("Authorization"))

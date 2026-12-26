@@ -27,8 +27,9 @@ Each failed login and each blocked request is logged as a warning with the
 client address, never with the credentials they sent.
 
 The password is compared as plain text (a value that looks like a hash is not
-interpreted as one), in constant time. The same login protects `/status`; only
-`/health` is open.
+interpreted as one), in constant time. The same login protects `/status`, unless
+[`STATUS_USER_HEADER`](api.md#behind-an-authenticating-proxy) lets a trusted
+proxy log you in; only `/health` is open.
 
 ## Verifying a release
 

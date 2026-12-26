@@ -95,15 +95,21 @@ type harness struct {
 
 func newHarness(t *testing.T, trusted string) *harness {
 	t.Helper()
+	return newHeaderHarness(t, trusted, "")
+}
+
+func newHeaderHarness(t *testing.T, trusted, userHeader string) *harness {
+	t.Helper()
 	h := &harness{clock: newClock(), logs: &bytes.Buffer{}}
 	logging.Init(h.logs)
 	t.Cleanup(func() { logging.Init(os.Stderr) })
 	prefixes, _ := clientip.ParsePrefixes(trusted)
 	h.handler = Middleware(Config{
-		Username: "dyndns",
-		Password: "correct horse",
-		Resolver: clientip.Resolver{Trusted: prefixes},
-		Limiter:  NewLimiter(h.clock.Now),
+		Username:   "dyndns",
+		Password:   "correct horse",
+		Resolver:   clientip.Resolver{Trusted: prefixes},
+		Limiter:    NewLimiter(h.clock.Now),
+		UserHeader: userHeader,
 	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.reached++
 		w.WriteHeader(http.StatusOK)
@@ -226,6 +232,83 @@ func TestMiddlewareLogsWithoutCredentials(t *testing.T) {
 	}
 	if strings.Contains(out, "supplied-guess") || strings.Contains(out, "correct horse") {
 		t.Errorf("credentials in log:\n%s", out)
+	}
+}
+
+func (h *harness) doHeader(remote, value string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("GET", "/status", nil)
+	req.RemoteAddr = remote
+	req.Header.Set("Remote-User", value)
+	rec := httptest.NewRecorder()
+	h.handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestMiddlewareUserHeader(t *testing.T) {
+	tests := []struct {
+		name       string
+		userHeader string
+		remote     string
+		value      string
+		want       int
+	}{
+		{"trusted proxy", "Remote-User", "10.0.0.2:4711", "alice", http.StatusOK},
+		{"untrusted peer", "Remote-User", "203.0.0.5:4711", "alice", http.StatusUnauthorized},
+		{"empty value", "Remote-User", "10.0.0.2:4711", "  ", http.StatusUnauthorized},
+		{"setting unset", "", "10.0.0.2:4711", "alice", http.StatusUnauthorized},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHeaderHarness(t, "10.0.0.0/8", test.userHeader)
+			rec := h.doHeader(test.remote, test.value)
+			if rec.Code != test.want {
+				t.Fatalf("status = %d, want %d", rec.Code, test.want)
+			}
+			if test.want == http.StatusUnauthorized && rec.Header().Get("WWW-Authenticate") != `Basic realm="DynDNS"` {
+				t.Errorf("WWW-Authenticate = %q", rec.Header().Get("WWW-Authenticate"))
+			}
+		})
+	}
+}
+
+func TestMiddlewareUserHeaderKeepsBasic(t *testing.T) {
+	h := newHeaderHarness(t, "10.0.0.0/8", "Remote-User")
+	if rec := h.do("10.0.0.2:4711", "", basic("dyndns", "correct horse")); rec.Code != http.StatusOK {
+		t.Fatalf("Basic credentials rejected with the header configured: %d", rec.Code)
+	}
+}
+
+func TestMiddlewareUserHeaderLogsUserAtDebug(t *testing.T) {
+	h := newHeaderHarness(t, "10.0.0.0/8", "Remote-User")
+	logging.SetLevel("debug")
+	t.Cleanup(func() { logging.SetLevel("info") })
+	h.doHeader("10.0.0.2:4711", "alice")
+	if !strings.Contains(h.logs.String(), "alice") {
+		t.Fatalf("user not logged at debug: %q", h.logs.String())
+	}
+}
+
+func TestMiddlewareUserHeaderRespectsLimit(t *testing.T) {
+	h := newHeaderHarness(t, "10.0.0.0/8", "Remote-User")
+	for i := 0; i < MaxFailures-1; i++ {
+		h.do("10.0.0.2:4711", "203.0.0.5", basic("dyndns", "wrong"))
+	}
+	// A header login must not reset the count.
+	reqOK := httptest.NewRequest("GET", "/status", nil)
+	reqOK.RemoteAddr = "10.0.0.2:4711"
+	reqOK.Header.Set("X-Forwarded-For", "203.0.0.5")
+	reqOK.Header.Set("Remote-User", "alice")
+	rec := httptest.NewRecorder()
+	h.handler.ServeHTTP(rec, reqOK)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("header login below the limit: %d", rec.Code)
+	}
+	h.do("10.0.0.2:4711", "203.0.0.5", basic("dyndns", "wrong"))
+
+	rec = httptest.NewRecorder()
+	h.handler.ServeHTTP(rec, reqOK)
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "900" {
+		t.Fatalf("status = %d, Retry-After = %q; want 429 and 900", rec.Code, rec.Header().Get("Retry-After"))
 	}
 }
 
