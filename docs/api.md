@@ -28,6 +28,8 @@ records, was already up to date or failed, and when the hostname was last
 updated and last changed. The page refreshes every minute; its footer shows
 the running HomeDDNS version.
 
+![Status page with three hostnames: one failed update, one up to date, one updated](status.png)
+
 The history is kept in memory only: after a restart the page is empty until
 each router sends its next update. `nohost` and `notfqdn` do not show up;
 look at the log for those.

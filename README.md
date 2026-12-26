@@ -22,6 +22,8 @@ add-on, on Kubernetes or as a single static binary.
 router ──dyndns2 update──▶ HomeDDNS ──provider API──▶ DNS record
 ```
 
+![Status page with three hostnames: one failed update, one up to date, one updated](docs/status.png)
+
 ## Documentation
 
 Installation, provider and router setup, all settings, the update API and
