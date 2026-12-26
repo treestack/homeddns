@@ -25,6 +25,46 @@ CGNAT addresses (`100.64.0.0/10`) are rejected like private ones. With
 record of the other one, so an old A record does not keep pointing to an
 address you no longer have.
 
+### When the router can't send its IPv6 address
+
+Some routers only put their IPv4 address into the update URL; UniFi's `%i`,
+for example, is the IPv4 address. Behind CGNAT that is a
+`100.64.0.0/10` address, which HomeDDNS rejects, and the router has no
+placeholder for its IPv6 address.
+
+If HomeDDNS runs on the internet, give it a second hostname that has **only
+an AAAA record**, for example `dyndns6.example.com` next to
+`dyndns.example.com`, and let the router call that name **without** `myip`
+or `myipv6`:
+
+```
+dyndns6.example.com/nic/update?hostname=%h
+```
+
+The router can only reach that name over IPv6, so HomeDDNS sees the
+router's IPv6 address as the client address and sets the AAAA record to it.
+For this to work:
+
+- the certificate covers the second name, and the reverse proxy accepts
+  IPv6 connections for it;
+- behind a proxy, `TRUSTED_PROXIES` is set, so HomeDDNS sees the router's
+  address and not the proxy's (see below);
+- the second name has no A record. Over IPv4 the router would arrive with
+  its provider's shared NAT address, which is public, so HomeDDNS would
+  accept it and set a useless A record.
+
+Two things to know:
+
+- The record gets the router's own WAN address. A device behind the router
+  has its own IPv6 address, so to reach it, either forward from the router
+  or let the device update its own record (`curl -6` with the same URL from
+  a cron job).
+- The router decides when to send an update by watching its IPv4 address.
+  If the provider changes your IPv6 prefix while the IPv4 stays the same,
+  the AAAA record stays old until the router's next forced update, which
+  can be weeks away. If your prefix changes often, add a cron job that calls
+  the URL every few minutes.
+
 ## Client address behind a proxy
 
 Without `TRUSTED_PROXIES`, the client address is the address of the TCP
