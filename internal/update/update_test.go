@@ -297,10 +297,9 @@ func TestApplyRecordsStatus(t *testing.T) {
 	service := &Service{Provider: fake, TTL: 60, Allowlist: hostname.ParseAllowlist("home.example.com"), Status: store}
 	ctx := context.Background()
 
-	// Rejected before the provider: not recorded.
+	// nohost and notfqdn: not recorded.
 	service.Apply(ctx, Input{Hostname: "other.example.com", MyIP: "198.51.0.10"})
 	service.Apply(ctx, Input{Hostname: "not a host", MyIP: "198.51.0.10"})
-	service.Apply(ctx, Input{Hostname: "home.example.com", MyIP: "10.0.0.1"})
 	if entries := store.Entries(); len(entries) != 0 {
 		t.Fatalf("rejected requests recorded: %+v", entries)
 	}
@@ -317,5 +316,137 @@ func TestApplyRecordsStatus(t *testing.T) {
 	entries = store.Entries()
 	if entries[0].Status != "911" || entries[0].Addresses[0].String() != "198.51.0.10" {
 		t.Fatalf("failure not recorded as expected: %+v", entries)
+	}
+}
+
+func dualStackService(t *testing.T) (*Service, *providertest.Fake, *status.Store) {
+	t.Helper()
+	captureLogs(t)
+	fake := providertest.NewFake()
+	store := status.New(nil)
+	service := &Service{Provider: fake, TTL: 60, Allowlist: hostname.ParseAllowlist("home.example.com"), Status: store}
+	if r := service.Apply(context.Background(), Input{Hostname: "home.example.com", MyIP: "198.51.0.10", MyIPv6: "2a01:4f8::1"}); r.Status != Good {
+		t.Fatalf("seed update = %s", r.Status)
+	}
+	return service, fake, store
+}
+
+func onlyEntry(t *testing.T, store *status.Store) status.Entry {
+	t.Helper()
+	entries := store.Entries()
+	if len(entries) != 1 {
+		t.Fatalf("%d entries", len(entries))
+	}
+	return entries[0]
+}
+
+func TestApplyRecordsAddressRejections(t *testing.T) {
+	tests := []struct {
+		name   string
+		in     Input
+		reason status.Reason
+	}{
+		{"not public", Input{MyIP: "100.64.1.2"}, status.AddressNotPublic},
+		{"invalid", Input{MyIP: "not-an-ip"}, status.AddressInvalid},
+		{"IPv4 in myipv6", Input{MyIPv6: "198.51.0.20"}, status.AddressInvalid},
+		{"two of a family", Input{MyIP: "198.51.0.20", MyIPv6: "198.51.0.21"}, status.AddressInvalid},
+		{"client unknown", Input{ClientErr: errors.New("bad X-Forwarded-For")}, status.ClientAddressUnknown},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			service, fake, store := dualStackService(t)
+			calls := len(fake.Calls())
+			in := test.in
+			in.Hostname = "home.example.com"
+			result := service.Apply(context.Background(), in)
+			if result.Status != Failure || len(result.Addresses) != 0 {
+				t.Fatalf("router result = %s %q, want plain 911", result.Status, result.AddressList())
+			}
+			if len(fake.Calls()) != calls {
+				t.Fatal("provider contacted")
+			}
+			e := onlyEntry(t, store)
+			if e.Status != "911" || len(e.Addresses) != 2 || e.Addresses[0].String() != "198.51.0.10" {
+				t.Errorf("entry = %+v", e)
+			}
+			if e.LastFailure == nil || e.LastFailure.Reason != test.reason || len(e.LastFailure.Records) != 0 {
+				t.Fatalf("last failure = %+v", e.LastFailure)
+			}
+		})
+	}
+}
+
+func TestApplyNonPublicCarriesAddressAndKind(t *testing.T) {
+	service, _, store := dualStackService(t)
+	service.Apply(context.Background(), Input{Hostname: "home.example.com", MyIP: "100.64.1.2"})
+	f := onlyEntry(t, store).LastFailure
+	if f.Addr.String() != "100.64.1.2" || !strings.Contains(f.Kind, "carrier-grade NAT") {
+		t.Errorf("failure = %+v", f)
+	}
+}
+
+func TestApplyRecordsPartialFailure(t *testing.T) {
+	service, fake, store := dualStackService(t)
+	fake.Hook = func(_ context.Context, _ string, r provider.Record) error {
+		if r.Type == "AAAA" {
+			return provider.Failure(provider.RateLimited, errors.New("netcup says 4013 for customer 12345"))
+		}
+		return nil
+	}
+	result := service.Apply(context.Background(), Input{Hostname: "home.example.com", MyIP: "198.51.0.20", MyIPv6: "2a01:4f8::2"})
+	if result.Status != Failure || result.AddressList() != "198.51.0.20,2a01:4f8::2" {
+		t.Fatalf("router result = %s %s", result.Status, result.AddressList())
+	}
+	e := onlyEntry(t, store)
+	if got := []string{e.Addresses[0].String(), e.Addresses[1].String()}; got[0] != "198.51.0.20" || got[1] != "2a01:4f8::1" {
+		t.Errorf("addresses = %v, want changed A and old AAAA", got)
+	}
+	f := e.LastFailure
+	want := []status.RecordOutcome{
+		{Type: "A", Addr: netip.MustParseAddr("198.51.0.20"), Result: status.Changed},
+		{Type: "AAAA", Addr: netip.MustParseAddr("2a01:4f8::2"), Result: status.Failed},
+	}
+	if f == nil || f.Reason != status.RateLimited || len(f.Records) != 2 || f.Records[0] != want[0] || f.Records[1] != want[1] {
+		t.Fatalf("last failure = %+v", f)
+	}
+}
+
+func TestApplyRecordsUnchangedAndNotAttempted(t *testing.T) {
+	service, fake, store := dualStackService(t)
+	fake.Hook = func(_ context.Context, _ string, r provider.Record) error {
+		if r.Type == "AAAA" {
+			return errors.New("aaaa rejected")
+		}
+		return nil
+	}
+	service.Apply(context.Background(), Input{Hostname: "home.example.com", MyIP: "198.51.0.10", MyIPv6: "2a01:4f8::2"})
+	f := onlyEntry(t, store).LastFailure
+	if f.Reason != status.ProviderError || f.Records[0].Result != status.Unchanged || f.Records[1].Result != status.Failed {
+		t.Errorf("unchanged A, failed AAAA: %+v", f)
+	}
+
+	fake.Hook = func(_ context.Context, _ string, r provider.Record) error {
+		if r.Type == "A" {
+			return errors.New("a rejected")
+		}
+		return nil
+	}
+	service.Apply(context.Background(), Input{Hostname: "home.example.com", MyIP: "198.51.0.30", MyIPv6: "2a01:4f8::3"})
+	f = onlyEntry(t, store).LastFailure
+	if f.Records[0].Result != status.Failed || f.Records[1].Result != status.NotAttempted {
+		t.Errorf("failed A, AAAA not attempted: %+v", f)
+	}
+}
+
+func TestApplyRecordsTimeoutReason(t *testing.T) {
+	service, fake, store := dualStackService(t)
+	service.Timeout = 50 * time.Millisecond
+	fake.Hook = func(ctx context.Context, _ string, _ provider.Record) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	service.Apply(context.Background(), Input{Hostname: "home.example.com", MyIP: "198.51.0.40"})
+	if f := onlyEntry(t, store).LastFailure; f.Reason != status.Timeout {
+		t.Errorf("reason = %q, want timeout", f.Reason)
 	}
 }

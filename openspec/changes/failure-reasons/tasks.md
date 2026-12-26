@@ -13,8 +13,8 @@
 
 ## 3. Recording failures
 
-- [ ] 3.1 Add `status.Failure`, `RecordOutcome` and `Store.RecordFailure(name, failure, changed)`, which keeps unchanged addresses, stores changed ones, keeps the last change time, sets `LastFailure`, and leaves `LastFailure` in place on later `Record` calls. Verify with store tests for each rule, a new hostname that's rejected for its address, and the 256 bound.
-- [ ] 3.2 Make `SelectAddresses` return `*AddressError{Reason, Addr, Kind}`. Record address rejections in `Apply` after the allowlist and zone checks. Collect the outcomes in the upsert loop and record provider failures with `provider.Classify`. Verify with update tests for every scenario of "Failed updates in history" and "Record outcomes of a failed update", and that the router result (`911` plus addresses) and the log lines are unchanged.
+- [x] 3.1 Add `status.Failure`, `RecordOutcome` and `Store.RecordFailure(name, failure, changed)`, which keeps unchanged addresses, stores changed ones, keeps the last change time, sets `LastFailure`, and leaves `LastFailure` in place on later `Record` calls. Verify with store tests for each rule, a new hostname that's rejected for its address, and the 256 bound.
+- [x] 3.2 Make `SelectAddresses` return `*AddressError{Reason, Addr, Kind}`. Record address rejections in `Apply` after the allowlist and zone checks. Collect the outcomes in the upsert loop and record provider failures with `provider.Classify`. Verify with update tests for every scenario of "Failed updates in history" and "Record outcomes of a failed update", and that the router result (`911` plus addresses) and the log lines are unchanged.
 
 ## 4. Page, JSON and docs
 
