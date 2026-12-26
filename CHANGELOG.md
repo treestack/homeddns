@@ -7,6 +7,16 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- Documentation: logging in to the status page with Keycloak through
+  oauth2-proxy and Traefik.
+
+### Fixed
+
+- Documentation: the Authelia example for the status page pointed at port
+  8053 instead of the Service port 80.
+
 ## [0.6.0] - 2026-12-26
 
 ### Added

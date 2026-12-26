@@ -82,7 +82,7 @@ spec:
       kind: Rule
       services:
         - name: homeddns
-          port: 8053
+          port: 80
     # Browsers: status page behind the proxy login.
     - match: Host(`dyndns.example.com`) && PathPrefix(`/status`)
       kind: Rule
@@ -90,8 +90,118 @@ spec:
         - name: authelia
       services:
         - name: homeddns
-          port: 8053
+          port: 80
 ```
+
+Keycloak cannot answer `forwardAuth` itself; put
+[oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) in between. In
+Keycloak, create a confidential client `homeddns` with the redirect URI
+`https://dyndns.example.com/oauth2/callback` and a client role `dashboard`,
+and give that role to everyone who may see the page. oauth2-proxy answers
+`202` with `X-Auth-Request-User` for a logged-in user and sends everyone else
+to Keycloak:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oauth2-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: oauth2-proxy }
+  template:
+    metadata:
+      labels: { app: oauth2-proxy }
+    spec:
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+          ports:
+            - { name: http, containerPort: 4180 }
+          env:
+            - { name: OAUTH2_PROXY_PROVIDER, value: keycloak-oidc }
+            - { name: OAUTH2_PROXY_OIDC_ISSUER_URL, value: "https://keycloak.example.com/realms/example" }
+            - { name: OAUTH2_PROXY_CLIENT_ID, value: homeddns }
+            # client-secret: from Keycloak; cookie-secret: openssl rand -base64 32 | head -c 32
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: oauth2-proxy, key: client-secret } }
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom: { secretKeyRef: { name: oauth2-proxy, key: cookie-secret } }
+            - { name: OAUTH2_PROXY_CODE_CHALLENGE_METHOD, value: S256 }
+            # Access is decided by the client role, not the email address.
+            - { name: OAUTH2_PROXY_EMAIL_DOMAINS, value: "*" }
+            - { name: OAUTH2_PROXY_ALLOWED_ROLES, value: "homeddns:dashboard" }
+            - { name: OAUTH2_PROXY_HTTP_ADDRESS, value: "0.0.0.0:4180" }
+            # forwardAuth mode: 202 when logged in, otherwise a redirect to Keycloak.
+            # The callback URL is built from X-Forwarded-Host, so several host
+            # names work without a fixed redirect URL.
+            - { name: OAUTH2_PROXY_UPSTREAMS, value: "static://202" }
+            - { name: OAUTH2_PROXY_REVERSE_PROXY, value: "true" }
+            - { name: OAUTH2_PROXY_SET_XAUTHREQUEST, value: "true" }
+            - { name: OAUTH2_PROXY_SKIP_PROVIDER_BUTTON, value: "true" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oauth2-proxy
+spec:
+  selector: { app: oauth2-proxy }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: oauth2-proxy
+spec:
+  forwardAuth:
+    address: http://oauth2-proxy.homeddns.svc.cluster.local/
+    authResponseHeaders:
+      - X-Auth-Request-User
+---
+# /status behind the login; more specific than the "/" route of the routers.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: homeddns-dashboard
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: homeddns-oauth2-proxy@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dyndns.example.com
+      http:
+        paths:
+          - path: /status
+            pathType: Prefix
+            backend: { service: { name: homeddns, port: { number: 80 } } }
+---
+# Keycloak redirects back to /oauth2/callback.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: oauth2-proxy
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dyndns.example.com
+      http:
+        paths:
+          - path: /oauth2
+            pathType: Prefix
+            backend: { service: { name: oauth2-proxy, port: { number: 80 } } }
+```
+
+This assumes everything runs in the namespace `homeddns` (the middleware
+annotation is `<namespace>-<name>@kubernetescrd`) and HomeDDNS has
+
+```sh
+STATUS_USER_HEADER=X-Auth-Request-User
+TRUSTED_PROXIES=10.42.0.0/16   # the pod network Traefik runs in, k3s default
+```
+
+Add TLS to both Ingresses as for the router Ingress.
 
 Then check that opening `/status` in a private window takes you to the
 proxy's login page. Every address in `TRUSTED_PROXIES` can claim any user
