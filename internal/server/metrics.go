@@ -13,6 +13,10 @@ import (
 // metricsHandler serves /metrics. store may be nil (no hostnames); started
 // is then used as the start time.
 func metricsHandler(counters *metrics.Counters, store *status.Store, version string, started time.Time) http.Handler {
+	// The start time never changes; read it once instead of per request.
+	if store != nil {
+		started = store.Started()
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
@@ -21,7 +25,6 @@ func metricsHandler(counters *metrics.Counters, store *status.Store, version str
 		}
 		var entries []status.Entry
 		if store != nil {
-			started = store.Started()
 			entries = store.Entries()
 		}
 		var body bytes.Buffer

@@ -7,6 +7,11 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- A data race when `/metrics` was scraped by several clients at the same
+  time.
+
 ## [0.7.0] - 2026-12-26
 
 ### Added

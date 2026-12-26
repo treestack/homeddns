@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -639,4 +640,20 @@ func TestStatusNegotiation(t *testing.T) {
 			t.Errorf("Accept %q: Vary = %q", test.accept, rec.Header().Get("Vary"))
 		}
 	}
+}
+
+func TestMetricsConcurrentScrapes(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if resp := call(handler, "GET", "/metrics", "198.51.0.99:4711", true); resp.code != 200 {
+				t.Errorf("scrape = %d", resp.code)
+			}
+		}()
+	}
+	wg.Wait()
 }
