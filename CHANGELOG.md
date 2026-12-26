@@ -19,6 +19,12 @@ version may contain breaking changes.
   name it with the matching `_FILE` setting (for example
   `NETCUP_API_KEY_FILE=/run/secrets/netcup_api_key`). Without them, the server
   stops at startup with an error naming the settings.
+- **Breaking:** changed `*_FILE` secret files are no longer applied while
+  the server runs, and the setting `SECRET_RELOAD_INTERVAL` is gone (a value
+  left in the environment is ignored). Restart HomeDDNS after rotating a
+  secret, on Kubernetes with `kubectl rollout restart deployment/homeddns` or
+  a controller such as Reloader. For short-lived AWS credentials, use the AWS
+  SDK's credential chain (IRSA, instance roles), which renews them itself.
 
 ## [0.6.1] - 2026-12-26
 

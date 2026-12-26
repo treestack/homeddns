@@ -23,7 +23,6 @@ listed under [Provider setup](providers.md).
 | `PORT` | `8053` | listen port; `--port` takes precedence |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `LOG_FORMAT` | `auto` | `auto` (pretty in a terminal, key-value text otherwise), `pretty`, `text`, or `json` |
-| `SECRET_RELOAD_INTERVAL` | `10` | seconds between checks of the `*_FILE` secret files for changes; `0` turns reloading off, see [Secrets](secrets.md#reloading-rotated-secrets) |
 | `ADDON_OPTIONS_PATH` | — | Home Assistant options file |
 
 
@@ -44,7 +43,7 @@ The server refuses to start, with an error that names the setting, if
 - a secret is given both directly and as a `_FILE`, or its file is missing
   or empty,
 - `PORT` is not an integer from 1 to 65535, or `DNS_TTL` not a positive integer,
-- `LOG_FORMAT` is not one of the allowed values, or `SECRET_RELOAD_INTERVAL` is not a non-negative integer,
+- `LOG_FORMAT` is not one of the allowed values,
 - `ALLOW_PRIVATE_IPS`, `CLEANUP_STALE_RECORD` or `SSL` is not a boolean,
 - `TRUSTED_PROXIES` contains an invalid entry,
 - `DNS_PROVIDER` names an unknown provider (the error lists the ones in the

@@ -37,11 +37,8 @@ type Config struct {
 	CertFile string
 	KeyFile  string
 
-	Username string
-	Password string
-	// Credentials, if set, replaces Username and Password and can be
-	// replaced while the server runs.
-	Credentials    *auth.Credentials
+	Username       string
+	Password       string
 	TrustedProxies []netip.Prefix
 	// StatusUserHeader authenticates /status requests from trusted proxies.
 	StatusUserHeader string
@@ -60,12 +57,11 @@ func Handler(config Config) http.Handler {
 	// One limiter for both update endpoints, so guesses count together.
 	limiter := auth.NewLimiter(time.Now)
 	authConfig := auth.Config{
-		Username:    config.Username,
-		Password:    config.Password,
-		Credentials: config.Credentials,
-		Resolver:    resolver,
-		Limiter:     limiter,
-		Metrics:     config.Metrics,
+		Username: config.Username,
+		Password: config.Password,
+		Resolver: resolver,
+		Limiter:  limiter,
+		Metrics:  config.Metrics,
 	}
 	protect := func(h http.Handler) http.Handler { return auth.Middleware(authConfig, h) }
 	// Only the status page honours the proxy user header.

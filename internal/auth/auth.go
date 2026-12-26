@@ -15,9 +15,6 @@ import (
 type Config struct {
 	Username string
 	Password string
-	// Credentials, if set, is used instead of Username and Password and can
-	// be replaced while the server runs.
-	Credentials *Credentials
 	// Resolver determines the client address used for the failure limit.
 	Resolver clientip.Resolver
 	// Limiter counts failed logins; it must not be nil.
@@ -38,10 +35,7 @@ type Config struct {
 // configured user header from a trusted proxy, before passing a request to
 // next. Clients over the failure limit get 429 even with valid credentials.
 func Middleware(config Config, next http.Handler) http.Handler {
-	credentials := config.Credentials
-	if credentials == nil {
-		credentials = NewCredentials(config.Username, config.Password)
-	}
+	credentials := NewCredentials(config.Username, config.Password)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// An unresolvable client shares the zero-address bucket.
