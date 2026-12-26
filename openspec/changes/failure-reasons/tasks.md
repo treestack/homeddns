@@ -18,8 +18,8 @@
 
 ## 4. Page, JSON and docs
 
-- [ ] 4.1 Add the fixed message map and the record-line wording in `internal/server`. Show the last failure on the page (prominent while failing, a small line with the time after a later success) and as `last_failure` in the JSON. Verify with server tests for the "Last failure on the status page" and "Last failure in JSON" scenarios, `"last_failure": null`, and that a provider error text containing a secret appears in neither the page nor the JSON.
-- [ ] 4.2 Document the failure display and the `last_failure` fields in `docs/api.md`, and add one row per reason to `docs/troubleshooting.md` saying what to check. Verify that the JSON example parses and that the reason ids match `status.Reason`.
+- [x] 4.1 Add the fixed message map and the record-line wording in `internal/server`. Show the last failure on the page (prominent while failing, a small line with the time after a later success) and as `last_failure` in the JSON. Verify with server tests for the "Last failure on the status page" and "Last failure in JSON" scenarios, `"last_failure": null`, and that a provider error text containing a secret appears in neither the page nor the JSON.
+- [x] 4.2 Document the failure display and the `last_failure` fields in `docs/api.md`, and add one row per reason to `docs/troubleshooting.md` saying what to check. Verify that the JSON example parses and that the reason ids match `status.Reason`.
 
 ## 5. Changelog and verification
 

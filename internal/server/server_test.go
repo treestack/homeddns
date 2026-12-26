@@ -656,3 +656,118 @@ func TestMetricsConcurrentScrapes(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func failingHandler(t *testing.T) (http.Handler, *providertest.Fake) {
+	t.Helper()
+	config, fake := metricsConfig(t)
+	handler := Handler(config)
+	const client = "198.51.0.99:4711"
+	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10&myipv6=2a01:4f8::1", client, true)
+	fake.Hook = func(_ context.Context, _ string, r provider.Record) error {
+		if r.Type == "AAAA" {
+			return provider.Failure(provider.Timeout, errors.New("customer 12345: invalid key"))
+		}
+		return nil
+	}
+	resp := call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.20&myipv6=2a01:4f8::2", client, true)
+	if !strings.HasPrefix(resp.body, "911 198.51.0.20,2a01:4f8::2") {
+		t.Fatalf("router response = %q", resp.body)
+	}
+	return handler, fake
+}
+
+func TestStatusShowsCurrentFailure(t *testing.T) {
+	handler, _ := failingHandler(t)
+	page := statusRequest(t, handler, "").Body.String()
+	for _, want := range []string{`class="why now"`, "IPv4 updated to 198.51.0.20", "IPv6 2a01:4f8::2 failed", "did not answer in time"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	for _, secret := range []string{"12345", "invalid key"} {
+		if strings.Contains(page, secret) {
+			t.Errorf("page contains provider text %q", secret)
+		}
+	}
+}
+
+func TestStatusFailureJSON(t *testing.T) {
+	handler, _ := failingHandler(t)
+	body := statusRequest(t, handler, "application/json").Body.String()
+	var doc struct {
+		Hostnames []struct {
+			LastFailure *struct {
+				Time    string `json:"time"`
+				Reason  string `json:"reason"`
+				Message string `json:"message"`
+				Records []struct {
+					Type    string `json:"type"`
+					Address string `json:"address"`
+					Result  string `json:"result"`
+				} `json:"records"`
+			} `json:"last_failure"`
+		} `json:"hostnames"`
+	}
+	if err := json.Unmarshal([]byte(body), &doc); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, body)
+	}
+	f := doc.Hostnames[0].LastFailure
+	if f == nil || f.Reason != "timeout" || f.Message == "" || !strings.HasSuffix(f.Time, "Z") {
+		t.Fatalf("last_failure = %+v", f)
+	}
+	if !strings.Contains(body, `"records":[{"type":"A","address":"198.51.0.20","result":"changed"},{"type":"AAAA","address":"2a01:4f8::2","result":"failed"}]`) {
+		t.Errorf("records not as specified: %s", body)
+	}
+	for _, secret := range []string{"12345", "invalid key"} {
+		if strings.Contains(body, secret) {
+			t.Errorf("JSON contains provider text %q", secret)
+		}
+	}
+}
+
+func TestStatusFailureAfterSuccess(t *testing.T) {
+	handler, fake := failingHandler(t)
+	fake.Hook = nil
+	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.20&myipv6=2a01:4f8::2", "198.51.0.99:4711", true)
+	page := statusRequest(t, handler, "").Body.String()
+	if strings.Contains(page, `class="why now"`) || !strings.Contains(page, `class="why"`) || !strings.Contains(page, "last failure") {
+		t.Errorf("failure after success not shown as a small line:\n%s", page)
+	}
+	if body := statusRequest(t, handler, "application/json").Body.String(); !strings.Contains(body, `"reason":"timeout"`) {
+		t.Errorf("last_failure dropped after success: %s", body)
+	}
+}
+
+func TestStatusAddressRejection(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=100.64.1.2", "198.51.0.99:4711", true)
+	page := statusRequest(t, handler, "").Body.String()
+	if !strings.Contains(page, "100.64.1.2") || !strings.Contains(page, "carrier-grade NAT") {
+		t.Errorf("rejected address not explained:\n%s", page)
+	}
+	body := statusRequest(t, handler, "application/json").Body.String()
+	if !strings.Contains(body, `"reason":"address_not_public"`) || !strings.Contains(body, `"records":[]`) {
+		t.Errorf("JSON = %s", body)
+	}
+}
+
+func TestStatusNoFailureIsNull(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", "198.51.0.99:4711", true)
+	if body := statusRequest(t, handler, "application/json").Body.String(); !strings.Contains(body, `"last_failure":null`) {
+		t.Errorf("JSON = %s", body)
+	}
+	if page := statusRequest(t, handler, "").Body.String(); strings.Contains(page, `class="why`) {
+		t.Error("failure line shown without a failure")
+	}
+}
+
+func TestEveryReasonHasAMessage(t *testing.T) {
+	for _, r := range status.Reasons {
+		if _, ok := failureMessages[r]; !ok && r != status.AddressNotPublic {
+			t.Errorf("no message for %q", r)
+		}
+	}
+}

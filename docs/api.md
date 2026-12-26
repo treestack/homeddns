@@ -31,14 +31,27 @@ updated and last changed. The page refreshes every minute; its footer shows
 the running HomeDDNS version.
 
 The history is kept in memory only: after a restart the page is empty until
-each router sends its next update. Requests rejected before reaching the
-DNS provider (`nohost`, `notfqdn`, a non-public address) do not show up;
+each router sends its next update. `nohost` and `notfqdn` do not show up;
 look at the log for those.
 
 The list is sorted by hostname and holds at most 256 hostnames; when a new
-one would exceed that, the one updated longest ago is dropped. A failed update
-(`911`) keeps the shown addresses and last change time and only updates the
-status and the update time. `GET` and `HEAD` work; other methods get `405`.
+one would exceed that, the one updated longest ago is dropped. `GET` and
+`HEAD` work; other methods get `405`.
+
+### Why an update failed
+
+A `911` shows up under the hostname with its reason, in red while the last
+update failed and as a small "last failure" line once a later update
+succeeded. The reason is one of a fixed list (see
+[Troubleshooting](troubleshooting.md)); the provider's own error message stays
+in the log. A `911` for an unusable address (private, CGNAT, invalid) is shown
+too, once the hostname passed `ALLOWED_HOSTNAMES`.
+
+For a dual-stack update the page says what happened to each record, for
+example "IPv4 updated to 198.51.0.20; IPv6 2a01:4f8::2 failed. The DNS
+provider did not answer in time." A record changed before the other one
+failed shows its new address; every other record keeps the address shown
+before. The router still just gets `911`.
 The page is self-contained: it loads nothing external, runs no script, and is
 sent with `Cache-Control: no-store` and a Content-Security-Policy that forbids
 scripts and framing.
@@ -61,7 +74,16 @@ curl -u dyndns:secret -H 'Accept: application/json' https://dyndns.example.com/s
       "status": "good",
       "addresses": ["198.51.0.10", "2a01:4f8:1:2::10"],
       "last_update": "2026-12-26T12:00:00Z",
-      "last_change": "2026-12-26T12:00:00Z"
+      "last_change": "2026-12-26T12:00:00Z",
+      "last_failure": {
+        "time": "2026-12-26T09:30:00Z",
+        "reason": "timeout",
+        "message": "The DNS provider did not answer in time.",
+        "records": [
+          { "type": "A", "address": "198.51.0.10", "result": "changed" },
+          { "type": "AAAA", "address": "2a01:4f8:1:2::10", "result": "failed" }
+        ]
+      }
     }
   ]
 }
@@ -69,7 +91,10 @@ curl -u dyndns:secret -H 'Accept: application/json' https://dyndns.example.com/s
 
 `status` is the word of the last update (`good`, `nochg` or `911`), times are
 UTC, and `last_change` is `null` until a change was seen since the server
-started.
+started. `last_failure` is `null` until a `911` was recorded and then stays
+until the server restarts; `records` lists each record's `result`
+(`changed`, `unchanged`, `failed`, `not attempted`) and is empty when the
+address was rejected before the provider.
 
 ### Behind an authenticating proxy
 
