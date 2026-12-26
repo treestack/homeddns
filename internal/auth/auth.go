@@ -27,7 +27,7 @@ type Config struct {
 	// "/status", but a proxy matching the raw path would not apply its
 	// login there. Empty means the header is never honoured.
 	UserHeaderPath string
-	// Metrics, if set, counts failed logins and blocked requests.
+	// Metrics counts failed logins and blocked requests; it must not be nil.
 	Metrics *metrics.Counters
 }
 

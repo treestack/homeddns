@@ -44,8 +44,6 @@ type Config struct {
 	StatusUserHeader string
 	// Version is shown on the status page and in the metrics.
 	Version string
-	// Metrics, if set, counts update results and logins for /metrics.
-	Metrics *metrics.Counters
 
 	// Service applies updates; its Provider is closed when Run returns.
 	Service *update.Service
@@ -56,12 +54,14 @@ func Handler(config Config) http.Handler {
 	resolver := clientip.Resolver{Trusted: config.TrustedProxies}
 	// One limiter for both update endpoints, so guesses count together.
 	limiter := auth.NewLimiter(time.Now)
+	// Counted by the auth middleware and the update handlers, served by /metrics.
+	counters := metrics.New()
 	authConfig := auth.Config{
 		Username: config.Username,
 		Password: config.Password,
 		Resolver: resolver,
 		Limiter:  limiter,
-		Metrics:  config.Metrics,
+		Metrics:  counters,
 	}
 	protect := func(h http.Handler) http.Handler { return auth.Middleware(authConfig, h) }
 	// Only the status page honours the proxy user header.
@@ -75,11 +75,11 @@ func Handler(config Config) http.Handler {
 		fmt.Fprintln(w, "OK")
 	})
 	mux.Handle("/status", auth.Middleware(statusAuth, statusHandler(config.Service.Status, config.Version, time.Now)))
-	mux.Handle("/metrics", protect(metricsHandler(config.Metrics, config.Service.Status, config.Version, time.Now())))
-	standard := protect(updateHandler(config.Service, config.Metrics, resolver, true))
+	mux.Handle("/metrics", protect(metricsHandler(counters, config.Service.Status, config.Version, time.Now())))
+	standard := protect(updateHandler(config.Service, counters, resolver, true))
 	mux.Handle("/nic/update", standard)
 	mux.Handle("/nic/update/", standard) // trailing slash, as some routers send it
-	mux.Handle("/", protect(updateHandler(config.Service, config.Metrics, resolver, false)))
+	mux.Handle("/", protect(updateHandler(config.Service, counters, resolver, false)))
 	return mux
 }
 

@@ -78,14 +78,6 @@ func TestCounters(t *testing.T) {
 	}
 }
 
-func TestNilCountersAreNoOps(t *testing.T) {
-	var c *Counters
-	c.Update("good")
-	c.FailedLogin()
-	c.Blocked()
-	requireLines(t, render(t, c, nil), `homeddns_updates_total{result="good"} 0`, "homeddns_failed_logins_total 0")
-}
-
 func TestPerHostname(t *testing.T) {
 	entries := []status.Entry{
 		{Hostname: "home.example.com", Status: status.Good, Addresses: []netip.Addr{netip.MustParseAddr("198.51.0.10")}, Seen: noon, Changed: noon},

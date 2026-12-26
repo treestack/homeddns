@@ -457,7 +457,6 @@ func metricsConfig(t *testing.T) (Config, *providertest.Fake) {
 	fake := providertest.NewFake()
 	config := testConfig(fake, "home.example.com")
 	config.Service.Status = status.New(nil)
-	config.Metrics = metrics.New()
 	config.Version = "0.6.1"
 	config.StatusUserHeader = "Remote-User"
 	return config, fake

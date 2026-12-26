@@ -188,6 +188,7 @@ func newHeaderHarness(t *testing.T, trusted, userHeader string) *harness {
 		Password:       "correct horse",
 		Resolver:       clientip.Resolver{Trusted: prefixes},
 		Limiter:        NewLimiter(h.clock.Now),
+		Metrics:        metrics.New(),
 		UserHeader:     userHeader,
 		UserHeaderPath: "/status",
 	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -252,7 +253,7 @@ func TestMiddlewareCredentials(t *testing.T) {
 
 func TestMiddlewarePlainTextPassword(t *testing.T) {
 	h := newHarness(t, "")
-	h.handler = Middleware(Config{Username: "u", Password: "$2y$10$abc", Limiter: NewLimiter(time.Now)},
+	h.handler = Middleware(Config{Username: "u", Password: "$2y$10$abc", Limiter: NewLimiter(time.Now), Metrics: metrics.New()},
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	if rec := h.do("198.51.0.10:1", "", basic("u", "$2y$10$abc")); rec.Code != http.StatusOK {
 		t.Fatalf("hash-looking password not compared as text: %d", rec.Code)
@@ -390,6 +391,7 @@ func TestMiddlewareUserHeaderWithoutPathFailsClosed(t *testing.T) {
 		Username: "dyndns", Password: "correct horse",
 		Resolver:   clientip.Resolver{Trusted: prefixes},
 		Limiter:    NewLimiter(h.clock.Now),
+		Metrics:    metrics.New(),
 		UserHeader: "Remote-User",
 	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	if rec := h.doHeader("10.0.0.2:4711", "alice"); rec.Code != http.StatusUnauthorized {
