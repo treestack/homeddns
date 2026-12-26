@@ -93,7 +93,9 @@ func TestEndpoints(t *testing.T) {
 		{"automatic address", "GET", "/nic/update?hostname=home.example.com", "[2a01:4f8::10]:4711", true, nil, "", 200, "good 2a01:4f8::10\n", "AAAA 2a01:4f8::10"},
 		{"missing hostname", "GET", "/nic/update", client, true, nil, "", 200, "notfqdn\n", ""},
 		{"hostname as path", "GET", "/home.example.com", client, true, nil, "", 404, "", ""},
-		{"root path", "GET", "/", client, true, nil, "", 404, "", ""},
+		{"root redirects", "GET", "/", client, false, nil, "", 302, "", ""},
+		{"root post", "POST", "/", client, true, nil, "", 405, "", ""},
+		{"below root", "GET", "/index.html", client, true, nil, "", 404, "", ""},
 		{"not allowed", "GET", "/nic/update?hostname=nas.example.com&myip=198.51.0.10", client, true, nil, "home.example.com", 403, "nohost\n", ""},
 		{"rejected address", "GET", "/nic/update?hostname=home.example.com&myip=10.0.0.1", client, true, nil, "", 200, "911\n", ""},
 		{"post", "POST", "/nic/update?hostname=home.example.com&myip=198.51.0.10", client, true, nil, "", 405, "", ""},
@@ -760,5 +762,12 @@ func TestEveryReasonHasAMessage(t *testing.T) {
 		if _, ok := failureMessages[r]; !ok && r != status.AddressNotPublic {
 			t.Errorf("no message for %q", r)
 		}
+	}
+}
+
+func TestRootRedirectsToStatus(t *testing.T) {
+	got := call(Handler(testConfig(providertest.NewFake(), "")), "GET", "/", "198.51.0.99:4711", false)
+	if got.code != http.StatusFound || got.header.Get("Location") != "status" {
+		t.Fatalf("GET / = %d, Location %q; want 302 to status", got.code, got.header.Get("Location"))
 	}
 }

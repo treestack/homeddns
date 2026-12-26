@@ -54,6 +54,13 @@ The history SHALL hold at most 256 hostnames. When a new hostname would exceed t
 - **WHEN** an authenticated client sends `POST /status`
 - **THEN** the response is HTTP 405
 
+### Requirement: Root leads to the status page
+`GET /` SHALL answer HTTP 302 with the relative location `status`, without authentication and without calling the provider. Other methods on `/` SHALL get HTTP 405; other paths below `/` stay HTTP 404.
+
+#### Scenario: Browser opens the bare address
+- **WHEN** a client without credentials sends `GET /`
+- **THEN** the response is HTTP 302 with `Location: status`
+
 ### Requirement: Self-contained status page
 The status page SHALL load no external resources and run no scripts. It SHALL be sent with `Cache-Control: no-store` and a Content-Security-Policy that forbids scripts and framing.
 

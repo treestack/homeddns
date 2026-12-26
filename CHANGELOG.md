@@ -7,6 +7,11 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- Opening the server's bare address (`/`) in a browser redirects to the
+  status page.
+
 ### Removed
 
 - **Breaking:** the path-style update endpoint (`GET /<hostname>`, for

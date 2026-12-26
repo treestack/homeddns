@@ -20,8 +20,9 @@ curl -u dyndns:password "https://dyndns.example.com/nic/update?hostname=home.exa
 
 ## Status page
 
-Open `https://dyndns.example.com/status` in a browser and log in with the
-update credentials. It lists every hostname updated since the server
+Open `https://dyndns.example.com/status` in a browser (the bare
+`https://dyndns.example.com/` redirects there) and log in with the update
+credentials. It lists every hostname updated since the server
 started: its current addresses, whether the last update changed the
 records, was already up to date or failed, and when the hostname was last
 updated and last changed. The page refreshes every minute; its footer shows

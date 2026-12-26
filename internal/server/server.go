@@ -77,6 +77,12 @@ func Handler(config Config) http.Handler {
 	updateEndpoint := protect(updateHandler(config.Service, counters, resolver))
 	mux.Handle("/nic/update", updateEndpoint)
 	mux.Handle("/nic/update/", updateEndpoint) // trailing slash, as some routers send it
+	// The bare address leads browsers to the status page. The relative
+	// target keeps a path prefix a reverse proxy may add.
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "status")
+		w.WriteHeader(http.StatusFound)
+	})
 	return mux
 }
 
