@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/treestack/homeddns/internal/clientip"
+	"github.com/treestack/homeddns/internal/failure"
 	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/logging"
 	"github.com/treestack/homeddns/internal/metrics"
@@ -665,7 +666,7 @@ func failingHandler(t *testing.T) (http.Handler, *providertest.Fake) {
 	call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10&myipv6=2a01:4f8::1", client, true)
 	fake.Hook = func(_ context.Context, _ string, r provider.Record) error {
 		if r.Type == "AAAA" {
-			return provider.Failure(provider.Timeout, errors.New("customer 12345: invalid key"))
+			return provider.Failure(failure.Timeout, errors.New("customer 12345: invalid key"))
 		}
 		return nil
 	}
@@ -765,8 +766,8 @@ func TestStatusNoFailureIsNull(t *testing.T) {
 }
 
 func TestEveryReasonHasAMessage(t *testing.T) {
-	for _, r := range status.Reasons {
-		if _, ok := failureMessages[r]; !ok && r != status.AddressNotPublic {
+	for _, r := range failure.Reasons {
+		if _, ok := failureMessages[r]; !ok && r != failure.AddressNotPublic {
 			t.Errorf("no message for %q", r)
 		}
 	}

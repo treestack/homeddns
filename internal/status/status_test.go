@@ -5,6 +5,8 @@ import (
 	"net/netip"
 	"testing"
 	"time"
+
+	"github.com/treestack/homeddns/internal/failure"
 )
 
 type clock struct{ t time.Time }
@@ -67,7 +69,7 @@ func TestFailureKeepsAddresses(t *testing.T) {
 	s.Record("home.example.com", Good, []netip.Addr{addr1})
 	changed := c.t
 	c.advance(time.Minute)
-	s.RecordFailure("home.example.com", FailureInfo{Reason: ProviderError, Records: []RecordOutcome{{"A", addr2, Failed}}}, nil)
+	s.RecordFailure("home.example.com", FailureInfo{Reason: failure.ProviderError, Records: []RecordOutcome{{"A", addr2, Failed}}}, nil)
 	e := only(t, s)
 	if e.Status != Failure || e.Addresses[0] != addr1 || !e.Seen.Equal(c.t) || !e.Changed.Equal(changed) {
 		t.Fatalf("unexpected entry %+v", e)
@@ -125,7 +127,7 @@ func TestRecordFailureKeepsUnchangedAndStoresChanged(t *testing.T) {
 	changedAt := c.t
 	c.advance(time.Minute)
 	outcomes := []RecordOutcome{{"A", v4new, Changed}, {"AAAA", v6new, Failed}}
-	s.RecordFailure("home.example.com", FailureInfo{Reason: Timeout, Records: outcomes}, []netip.Addr{v4new})
+	s.RecordFailure("home.example.com", FailureInfo{Reason: failure.Timeout, Records: outcomes}, []netip.Addr{v4new})
 
 	e := only(t, s)
 	if e.Status != Failure || !e.Seen.Equal(c.t) || !e.Changed.Equal(c.t) || e.Changed.Equal(changedAt) {
@@ -135,42 +137,42 @@ func TestRecordFailureKeepsUnchangedAndStoresChanged(t *testing.T) {
 		t.Errorf("addresses = %v, want [%v %v]", e.Addresses, v4new, v6old)
 	}
 	f := e.LastFailure
-	if f == nil || f.Reason != Timeout || !f.Time.Equal(c.t) || len(f.Records) != 2 || f.Records[1].Result != Failed {
+	if f == nil || f.Reason != failure.Timeout || !f.Time.Equal(c.t) || len(f.Records) != 2 || f.Records[1].Result != Failed {
 		t.Fatalf("last failure = %+v", f)
 	}
 }
 
 func TestRecordFailureForNewHostname(t *testing.T) {
 	s, _ := newStore()
-	s.RecordFailure("home.example.com", FailureInfo{Reason: AddressNotPublic, Addr: netip.MustParseAddr("100.64.1.2"), Kind: "carrier-grade NAT address (RFC 6598)"}, nil)
+	s.RecordFailure("home.example.com", FailureInfo{Reason: failure.AddressNotPublic, Addr: netip.MustParseAddr("100.64.1.2"), Kind: "carrier-grade NAT address (RFC 6598)"}, nil)
 	e := only(t, s)
 	if e.Status != Failure || len(e.Addresses) != 0 || !e.Changed.IsZero() {
 		t.Errorf("entry = %+v", e)
 	}
-	if e.LastFailure == nil || e.LastFailure.Reason != AddressNotPublic || e.LastFailure.Kind == "" {
+	if e.LastFailure == nil || e.LastFailure.Reason != failure.AddressNotPublic || e.LastFailure.Kind == "" {
 		t.Errorf("last failure = %+v", e.LastFailure)
 	}
 }
 
 func TestLastFailureSurvivesSuccess(t *testing.T) {
 	s, c := newStore()
-	s.RecordFailure("home.example.com", FailureInfo{Reason: RateLimited}, nil)
+	s.RecordFailure("home.example.com", FailureInfo{Reason: failure.RateLimited}, nil)
 	failedAt := c.t
 	c.advance(5 * time.Minute)
 	s.Record("home.example.com", Good, []netip.Addr{v4old})
 	e := only(t, s)
-	if e.Status != Good || e.LastFailure == nil || e.LastFailure.Reason != RateLimited || !e.LastFailure.Time.Equal(failedAt) {
+	if e.Status != Good || e.LastFailure == nil || e.LastFailure.Reason != failure.RateLimited || !e.LastFailure.Time.Equal(failedAt) {
 		t.Errorf("entry = %+v, last failure = %+v", e, e.LastFailure)
 	}
 }
 
 func TestLastFailureCopied(t *testing.T) {
 	s, _ := newStore()
-	s.RecordFailure("home.example.com", FailureInfo{Reason: Timeout, Records: []RecordOutcome{{"A", v4new, Failed}}}, nil)
+	s.RecordFailure("home.example.com", FailureInfo{Reason: failure.Timeout, Records: []RecordOutcome{{"A", v4new, Failed}}}, nil)
 	e := only(t, s)
 	e.LastFailure.Records[0].Result = Changed
-	e.LastFailure.Reason = ProviderError
-	if again := only(t, s); again.LastFailure.Reason != Timeout || again.LastFailure.Records[0].Result != Failed {
+	e.LastFailure.Reason = failure.ProviderError
+	if again := only(t, s); again.LastFailure.Reason != failure.Timeout || again.LastFailure.Records[0].Result != Failed {
 		t.Error("Entries returned shared failure data")
 	}
 }
@@ -179,7 +181,7 @@ func TestFailuresRespectBound(t *testing.T) {
 	s, c := newStore()
 	for i := 0; i < MaxEntries+10; i++ {
 		c.advance(time.Second)
-		s.RecordFailure(fmt.Sprintf("h%03d.example.com", i), FailureInfo{Reason: AddressInvalid}, nil)
+		s.RecordFailure(fmt.Sprintf("h%03d.example.com", i), FailureInfo{Reason: failure.AddressInvalid}, nil)
 	}
 	if got := len(s.Entries()); got != MaxEntries {
 		t.Errorf("%d entries, want %d", got, MaxEntries)

@@ -16,6 +16,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/route53/types"
 	"github.com/aws/smithy-go"
 
+	"github.com/treestack/homeddns/internal/failure"
 	"github.com/treestack/homeddns/internal/provider"
 )
 
@@ -136,7 +137,7 @@ func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 		input = &route53.ListHostedZonesInput{Marker: out.NextMarker}
 	}
 	if bestID == "" {
-		return "", provider.Failure(provider.ZoneNotFound, fmt.Errorf("route53: no public hosted zone for %s", name))
+		return "", provider.Failure(failure.ZoneNotFound, fmt.Errorf("route53: no public hosted zone for %s", name))
 	}
 
 	c.mu.Lock()
@@ -303,11 +304,11 @@ func classify(err error) error {
 	switch apiErr.ErrorCode() {
 	case "AccessDenied", "AccessDeniedException", "InvalidClientTokenId", "SignatureDoesNotMatch",
 		"UnrecognizedClientException", "ExpiredToken", "ExpiredTokenException":
-		return provider.Failure(provider.CredentialsRejected, err)
+		return provider.Failure(failure.CredentialsRejected, err)
 	case "Throttling", "ThrottlingException", "PriorRequestNotComplete":
-		return provider.Failure(provider.RateLimited, err)
+		return provider.Failure(failure.RateLimited, err)
 	case "NoSuchHostedZone":
-		return provider.Failure(provider.ZoneNotFound, err)
+		return provider.Failure(failure.ZoneNotFound, err)
 	}
 	return err
 }

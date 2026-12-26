@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/treestack/homeddns/internal/failure"
 	"github.com/treestack/homeddns/internal/hostname"
 	"github.com/treestack/homeddns/internal/provider"
 )
@@ -153,7 +154,7 @@ func (c *Client) call(ctx context.Context, action string, param map[string]any, 
 		message := strings.TrimSpace(envelope.ShortMessage + " " + envelope.LongMessage)
 		rejected := &apiError{action: action, code: envelope.StatusCode, message: message}
 		if envelope.StatusCode == statusRateLimited {
-			return provider.Failure(provider.RateLimited, rejected)
+			return provider.Failure(failure.RateLimited, rejected)
 		}
 		return rejected
 	}
@@ -216,7 +217,7 @@ func (c *Client) login(ctx context.Context) error {
 	if errors.As(err, &rejected) && rejected.code != statusRateLimited {
 		// The API answered and refused the login: wrong customer number,
 		// key or password. Transport errors are classified by the core.
-		return provider.Failure(provider.CredentialsRejected, err)
+		return provider.Failure(failure.CredentialsRejected, err)
 	}
 	if err != nil {
 		return err
