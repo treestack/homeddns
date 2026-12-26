@@ -347,6 +347,7 @@ homeddns                                  # same as "homeddns server"
 homeddns server [--port N]                # run the DynDNS server
 homeddns update <hostname> [--type A|AAAA] # set a record to this machine's public address
 homeddns version                          # print the version
+homeddns health [--port N]                # check that the local server answers
 homeddns --list-providers                 # list the providers in this build
 homeddns --help                           # show the commands and options
 homeddns help update                      # show help for one command (also: update --help)
@@ -362,3 +363,10 @@ provider's settings but not `AUTH_USERNAME` and `AUTH_PASSWORD`. The lookup of
 the public address has to finish within 30 seconds, rejects an answer that is
 not a single address of the requested family, and changes no record when it
 fails. `--type` accepts only `A` and `AAAA`.
+
+`health` requests `/health` from the server on the same host, at `--port`,
+`PORT` or 8053, over HTTPS when `SSL=true`, and exits with status 0 if it
+answers 200 within 5 seconds, otherwise 1 with the reason on stderr. It reads
+no other settings, so it needs neither credentials nor provider settings, and
+it accepts the server's certificate even though it is issued for the public
+name. The container image uses it as its health check.

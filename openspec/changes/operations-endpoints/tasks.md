@@ -15,8 +15,8 @@
 ## 3. Health command and image health check
 
 - [x] 3.1 Add `homeddns health` to `main.go` (`--port`, `PORT`, `SSL`, 5 s timeout, `InsecureSkipVerify` for TLS with a comment why, exit 0/1, reason on stderr) and to the help text. Verify with tests against an `httptest` server (HTTP and TLS with a certificate for another name), a closed port, and a run with no other settings.
-- [ ] 3.2 Add `HEALTHCHECK` in exec form to `Dockerfile`. Verify with `mise run release:snapshot`, then `docker run` the snapshot image with a fake provider setting and check that `docker inspect` reports healthy, or note that this check was skipped if no Docker is available.
-- [ ] 3.3 Document `homeddns health` in the command line section of `docs/api.md`, and the health check plus the `PORT`-not-`--port` note in the Compose section of `docs/installation.md`. Verify the Compose snippet parses with `yq`.
+- [x] 3.2 Add `HEALTHCHECK` in exec form to `Dockerfile`. Verify with `mise run release:snapshot`, then `docker run` the snapshot image with a fake provider setting and check that `docker inspect` reports healthy, or note that this check was skipped if no Docker is available.
+- [x] 3.3 Document `homeddns health` in the command line section of `docs/api.md`, and the health check plus the `PORT`-not-`--port` note in the Compose section of `docs/installation.md`. Verify the Compose snippet parses with `yq`.
 
 ## 4. NetworkPolicy component
 

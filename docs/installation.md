@@ -9,6 +9,11 @@ the static binary, runs as a non-root user (UID 65532) and starts the server
 on port 8053. Arguments go to the binary, e.g.
 `docker run --rm ghcr.io/treestack/homeddns version`.
 
+The image declares a health check (`homeddns health`, every 30 seconds), so
+`docker ps` shows the container as healthy once the server answers. The check
+reads the port from `PORT`; if you change the port, set `PORT` rather than
+passing `server --port`, or the check looks at the default port 8053.
+
 With Docker Compose and an `.env` file for the secrets:
 
 ```yaml
