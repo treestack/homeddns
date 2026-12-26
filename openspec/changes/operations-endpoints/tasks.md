@@ -20,9 +20,9 @@
 
 ## 4. NetworkPolicy component
 
-- [ ] 4.1 Create `deploy/kubernetes/components/network-policy/` (`kustomization.yaml` with `kind: Component`, `networkpolicy.yaml` allowing ingress on port `http` only from namespace `kube-system`). Verify `kubectl kustomize` of a temporary kustomization with base plus component renders a valid NetworkPolicy.
-- [ ] 4.2 Extend `lint:k8s` in `mise.toml` to render base plus each component through `kubeconform`. Verify `mise run lint:k8s` passes, and fails after a deliberate typo in the component (then revert the typo).
-- [ ] 4.3 Document the component in `docs/installation.md`: enabling it, patching the namespace, allowing a monitoring namespace, the probe/CNI note. Point the `TRUSTED_PROXIES` warning in `docs/api.md` to it. Verify the YAML snippets parse with `yq`.
+- [x] 4.1 Create `deploy/kubernetes/components/network-policy/` (`kustomization.yaml` with `kind: Component`, `networkpolicy.yaml` allowing ingress on port `http` only from namespace `kube-system`). Verify `kubectl kustomize` of a temporary kustomization with base plus component renders a valid NetworkPolicy.
+- [x] 4.2 Extend `lint:k8s` in `mise.toml` to render base plus each component through `kubeconform`. Verify `mise run lint:k8s` passes, and fails after a deliberate typo in the component (then revert the typo).
+- [x] 4.3 Document the component in `docs/installation.md`: enabling it, patching the namespace, allowing a monitoring namespace, the probe/CNI note. Point the `TRUSTED_PROXIES` warning in `docs/api.md` to it. Verify the YAML snippets parse with `yq`.
 
 ## 5. Changelog and verification
 

@@ -36,7 +36,7 @@ description = "Lint the GitHub Actions workflows and their shell scripts"
 run = "arbitre"
 
 [tasks."lint:k8s"]
-description = "Render every Kubernetes overlay and validate it against the API schemas"
+description = "Render every Kubernetes overlay, and the base with every component, and validate them against the API schemas"
 run = '''
 set -e
 for overlay in deploy/kubernetes/overlays/*/; do
@@ -46,6 +46,16 @@ for overlay in deploy/kubernetes/overlays/*/; do
   cp -R deploy "${tmp}/"
   cp "${overlay}secret.env.example" "${tmp}/${overlay}secret.env"
   kubectl kustomize "${tmp}/${overlay}" | kubeconform -strict -summary
+  rm -rf "${tmp}"
+done
+for component in deploy/kubernetes/components/*/; do
+  echo "${component}"
+  # Render the base with the component, as a user's kustomization would.
+  tmp="$(mktemp -d)"
+  cp -R deploy "${tmp}/"
+  mkdir "${tmp}/check"
+  printf 'resources:\n  - ../deploy/kubernetes/base\ncomponents:\n  - ../%s\n' "${component%/}" > "${tmp}/check/kustomization.yaml"
+  kubectl kustomize "${tmp}/check" | kubeconform -strict -summary
   rm -rf "${tmp}"
 done
 '''

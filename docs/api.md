@@ -265,7 +265,7 @@ Then check that opening `/status` in a private window takes you to the
 proxy's login page. Every address in `TRUSTED_PROXIES` can claim any user
 on `/status`, so keep it to the proxy: if it is the whole pod network, any
 pod in the cluster can reach the page. Narrow it or restrict access to
-HomeDDNS with a NetworkPolicy.
+HomeDDNS with the [NetworkPolicy component](installation.md#networkpolicy).
 
 ## Metrics
 
