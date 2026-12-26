@@ -41,6 +41,7 @@ Usage:
 Commands:
   server    Run the DynDNS server (default)
   update    Update a record with this machine's public address
+  health    Check that the local server answers
   version   Print the version
   help      Show help for a command
 
@@ -102,6 +103,8 @@ func printHelp(w io.Writer, command string) error {
 		help = updateUsage
 	case "version":
 		help = versionUsage
+	case "health":
+		help = healthUsage
 	default:
 		return usageError{fmt.Sprintf("unknown command %q", command)}
 	}
@@ -203,6 +206,8 @@ func run(e env, args []string) error {
 		return runServer(e, rest)
 	case "update":
 		return runUpdate(e, rest)
+	case "health":
+		return runHealth(e, rest)
 	default:
 		return usageError{fmt.Sprintf("unknown command %q", command)}
 	}
