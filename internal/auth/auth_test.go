@@ -183,11 +183,12 @@ func newHeaderHarness(t *testing.T, trusted, userHeader string) *harness {
 	t.Cleanup(func() { logging.Init(os.Stderr) })
 	prefixes, _ := clientip.ParsePrefixes(trusted)
 	h.handler = Middleware(Config{
-		Username:   "dyndns",
-		Password:   "correct horse",
-		Resolver:   clientip.Resolver{Trusted: prefixes},
-		Limiter:    NewLimiter(h.clock.Now),
-		UserHeader: userHeader,
+		Username:       "dyndns",
+		Password:       "correct horse",
+		Resolver:       clientip.Resolver{Trusted: prefixes},
+		Limiter:        NewLimiter(h.clock.Now),
+		UserHeader:     userHeader,
+		UserHeaderPath: "/status",
 	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.reached++
 		w.WriteHeader(http.StatusOK)
@@ -327,7 +328,11 @@ func TestMiddlewareLogsWithoutCredentials(t *testing.T) {
 }
 
 func (h *harness) doHeader(remote, value string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest("GET", "/status", nil)
+	return h.doHeaderPath("/status", remote, value)
+}
+
+func (h *harness) doHeaderPath(path, remote, value string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("GET", path, nil)
 	req.RemoteAddr = remote
 	req.Header.Set("Remote-User", value)
 	rec := httptest.NewRecorder()
@@ -359,6 +364,35 @@ func TestMiddlewareUserHeader(t *testing.T) {
 				t.Errorf("WWW-Authenticate = %q", rec.Header().Get("WWW-Authenticate"))
 			}
 		})
+	}
+}
+
+func TestMiddlewareUserHeaderNeedsLiteralPath(t *testing.T) {
+	for _, path := range []string{"/%73tatus", "/%73%74atus", "/sta%74us"} {
+		t.Run(path, func(t *testing.T) {
+			h := newHeaderHarness(t, "10.0.0.0/8", "Remote-User")
+			rec := h.doHeaderPath(path, "10.0.0.2:4711", "alice")
+			if rec.Code != http.StatusUnauthorized || rec.Header().Get("WWW-Authenticate") != `Basic realm="DynDNS"` {
+				t.Fatalf("status = %d, WWW-Authenticate = %q; want 401 with the header", rec.Code, rec.Header().Get("WWW-Authenticate"))
+			}
+			if h.reached != 0 {
+				t.Fatal("handler reached through an encoded path")
+			}
+		})
+	}
+}
+
+func TestMiddlewareUserHeaderWithoutPathFailsClosed(t *testing.T) {
+	h := newHarness(t, "10.0.0.0/8")
+	prefixes, _ := clientip.ParsePrefixes("10.0.0.0/8")
+	h.handler = Middleware(Config{
+		Username: "dyndns", Password: "correct horse",
+		Resolver:   clientip.Resolver{Trusted: prefixes},
+		Limiter:    NewLimiter(h.clock.Now),
+		UserHeader: "Remote-User",
+	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	if rec := h.doHeader("10.0.0.2:4711", "alice"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("header honoured without UserHeaderPath: %d", rec.Code)
 	}
 }
 

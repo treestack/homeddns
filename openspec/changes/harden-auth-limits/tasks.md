@@ -9,8 +9,8 @@
 
 ## 2. Literal path for the proxy user header
 
-- [ ] 2.1 Add `UserHeaderPath` to `auth.Config` and honour the user header only when `r.URL.EscapedPath()` equals it; an empty value never honours it. Verify with auth tests: the "Percent-encoded path" scenario gives 401, an empty `UserHeaderPath` gives 401, and all existing user-header tests still pass.
-- [ ] 2.2 Set `UserHeaderPath: "/status"` for the status middleware in `server.Handler`. Verify with a server test (`TestStatusUserHeader`) that `/%73tatus` with the header and no credentials gets 401, and that `/%73tatus` with Basic credentials gets 200 with the status page.
+- [x] 2.1 Add `UserHeaderPath` to `auth.Config` and honour the user header only when `r.URL.EscapedPath()` equals it; an empty value never honours it. Verify with auth tests: the "Percent-encoded path" scenario gives 401, an empty `UserHeaderPath` gives 401, and all existing user-header tests still pass.
+- [x] 2.2 Set `UserHeaderPath: "/status"` for the status middleware in `server.Handler`. Verify with a server test (`TestStatusUserHeader`) that `/%73tatus` with the header and no credentials gets 401, and that `/%73tatus` with Basic credentials gets 200 with the status page.
 
 ## 3. Documentation and changelog
 
