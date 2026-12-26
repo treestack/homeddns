@@ -8,7 +8,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/hostname"
@@ -22,9 +21,7 @@ const (
 	DefaultTTL      = 60
 	DefaultCertFile = "/ssl/fullchain.pem"
 	DefaultKeyFile  = "/ssl/privkey.pem"
-	// DefaultSecretReloadInterval is the default of SECRET_RELOAD_INTERVAL, in seconds.
-	DefaultSecretReloadInterval = 10
-	sslDir                      = "/ssl/"
+	sslDir          = "/ssl/"
 )
 
 // Config is the validated configuration.
@@ -43,12 +40,6 @@ type Config struct {
 	TLS                bool
 	CertFile           string
 	KeyFile            string
-
-	// SecretFiles are the secret settings read from <NAME>_FILE files, with
-	// their paths. SecretReloadInterval is how often they are checked for
-	// changes; 0 turns reloading off.
-	SecretFiles          map[string]string
-	SecretReloadInterval time.Duration
 
 	// Settings is the lookup providers read their own settings from.
 	Settings provider.Settings
@@ -109,13 +100,6 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 	if config.CleanupStaleRecord, err = boolSetting(settings, "CLEANUP_STALE_RECORD"); err != nil {
 		return nil, err
 	}
-
-	config.SecretFiles = SecretFiles(directLookup(options, getenv))
-	interval, err := intSetting(settings, "SECRET_RELOAD_INTERVAL", DefaultSecretReloadInterval, 0, 0)
-	if err != nil {
-		return nil, err
-	}
-	config.SecretReloadInterval = time.Duration(interval) * time.Second
 
 	if config.TLS, err = boolSetting(settings, "SSL"); err != nil {
 		return nil, err

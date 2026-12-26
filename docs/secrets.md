@@ -45,7 +45,7 @@ With Docker Compose secrets:
 ```yaml
 services:
   homeddns:
-    image: ghcr.io/treestack/homeddns:0.6
+    image: ghcr.io/treestack/homeddns:0.7
     environment:
       AUTH_USERNAME: dyndns
       AUTH_PASSWORD_FILE: /run/secrets/homeddns_password
@@ -131,47 +131,21 @@ CLOUDFLARE_API_TOKEN_FILE=/secrets/cloudflare_api_token
 HomeDDNS does not talk to OpenBao or Vault itself, so authentication, token
 renewal and the choice of secrets engine stay in the agent's configuration.
 
-## Reloading rotated secrets
+## Rotating secrets
 
-HomeDDNS checks the files of the `*_FILE` settings every
-`SECRET_RELOAD_INTERVAL` seconds (default 10, `0` turns it off) and applies
-changes without a restart: the server's login (`AUTH_USERNAME`,
-`AUTH_PASSWORD`) and the provider credentials. This is what makes rotated and
-short-lived secrets work, for example dynamic AWS credentials from the
-[OpenBao](https://openbao.org/) or Vault AWS secrets engine, which the agent
-renews into the files before they expire.
+HomeDDNS reads the `*_FILE` files once, at startup. After you change a secret,
+restart HomeDDNS; it starts in well under a second, and routers retry a
+missed update anyway:
 
-How it behaves:
+- Docker / Compose: `docker compose restart homeddns`
+- systemd: `sudo systemctl restart homeddns`
+- Kubernetes: `kubectl rollout restart deployment/homeddns`, or let a
+  controller such as [Reloader](https://github.com/stakater/Reloader) restart
+  the Deployment when its Secret changes
+- OpenBao or Vault Agent: run the restart from the template's `exec` (or
+  `command`) option, so a rendered change restarts HomeDDNS
 
-- **The files are polled, not watched.** HomeDDNS reads them every interval
-  and compares the content; it does not use file system events or
-  modification times. That also works for symbolic-link swaps (Kubernetes),
-  files renamed into place (secret agents) and network file systems. Lower
-  the interval for faster rotations.
-- **Only `*_FILE` settings are reloaded.** A secret given directly, a
-  `_FILE` variable added later, and every other setting (`PORT`, `DOMAIN`,
-  `ALLOWED_HOSTNAMES`, ...) need a restart.
-- **A change is applied when two checks in a row see the same new content.**
-  Secrets that consist of several files (the AWS key and secret key, the three
-  netcup values, username and password) are often written one after another;
-  HomeDDNS waits until they are complete instead of using half of a rotation.
-  A rotation therefore takes effect after one to two intervals.
-- **Running updates are not interrupted.** They finish with the old
-  credentials; new requests use the new ones. The failed-login counters and
-  the status page are kept.
-- **A bad file never replaces working credentials.** If a file is missing,
-  unreadable or empty, or a provider cannot be created from the new values,
-  HomeDDNS keeps using the old credentials, logs a warning that names the
-  setting and the file (once per problem, never a value) and tries again at
-  the next check. When the file is fixed, the change is applied and logged.
-- **New credentials are not tested against the DNS provider.** If the DNS
-  provider rejects them, updates answer `911` and the log shows the provider
-  error until the file holds working credentials; HomeDDNS does not go back to
-  the old ones.
-- Each reload is logged at info level (`reloaded secrets`) with the names of
-  the settings that changed, never their values.
-
-With Kubernetes secret volumes, the kubelet updates the mounted files by
-replacing a symbolic link, which HomeDDNS detects like any other change. A
-Secret mounted with `subPath` is never updated by Kubernetes; mount the whole
-volume as in the example above.
+For short-lived AWS credentials, prefer the AWS SDK's own credential chain
+(IRSA on EKS, an instance role, or `AWS_WEB_IDENTITY_TOKEN_FILE`) over
+`AWS_ACCESS_KEY_ID_FILE`: the SDK renews those credentials itself, without a
+restart.

@@ -1,0 +1,10 @@
+# Optional: allow traffic to HomeDDNS only from the ingress controller.
+# Include it in your kustomization with
+#   components:
+#     - https://github.com/treestack/homeddns//deploy/kubernetes/components/network-policy?ref=vX.Y.Z
+# and patch the namespace if your ingress controller does not run in kube-system.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - networkpolicy.yaml

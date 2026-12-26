@@ -3,10 +3,13 @@ package server
 import (
 	"bytes"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"log/slog"
+	"mime"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/treestack/homeddns/internal/status"
@@ -21,6 +24,7 @@ var statusPage = template.Must(template.New("status").Parse(statusHTML))
 type statusView struct {
 	Started   time.Time
 	Uptime    string
+	Version   string
 	Mood      string // body class: "", "failing" or "empty"
 	Failing   int
 	LatestAgo string
@@ -46,19 +50,24 @@ var statusBadges = map[string][2]string{
 }
 
 // statusHandler serves the status page; store may be nil (empty page).
-func statusHandler(store *status.Store, now func() time.Time) http.Handler {
+func statusHandler(store *status.Store, version string, now func() time.Time) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			http.Error(w, "405 Method Not Allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		w.Header().Set("Vary", "Accept")
 		current := now()
-		view := statusView{Started: current}
+		view := statusView{Started: current, Version: version}
 		var entries []status.Entry
 		if store != nil {
 			view.Started = store.Started()
 			entries = store.Entries()
+		}
+		if wantsJSON(r.Header.Values("Accept")) {
+			writeStatusJSON(w, version, view.Started, entries)
+			return
 		}
 		view.Uptime = duration(current.Sub(view.Started))
 		var latest time.Time
@@ -131,4 +140,66 @@ func duration(d time.Duration) string {
 	default:
 		return fmt.Sprintf("%d d", int(d/(24*time.Hour)))
 	}
+}
+
+// wantsJSON reports whether an Accept header names application/json and
+// not text/html. Browsers always name text/html, so they get the page.
+func wantsJSON(accept []string) bool {
+	var hasJSON, hasHTML bool
+	for _, header := range accept {
+		for _, part := range strings.Split(header, ",") {
+			mediaType, _, err := mime.ParseMediaType(strings.TrimSpace(part))
+			if err != nil {
+				continue
+			}
+			switch mediaType {
+			case "application/json":
+				hasJSON = true
+			case "text/html":
+				hasHTML = true
+			}
+		}
+	}
+	return hasJSON && !hasHTML
+}
+
+type statusDocument struct {
+	Version   string          `json:"version"`
+	Started   time.Time       `json:"started"`
+	Hostnames []statusJSONRow `json:"hostnames"`
+}
+
+type statusJSONRow struct {
+	Hostname   string     `json:"hostname"`
+	Status     string     `json:"status"`
+	Addresses  []string   `json:"addresses"`
+	LastUpdate time.Time  `json:"last_update"`
+	LastChange *time.Time `json:"last_change"`
+}
+
+// writeStatusJSON writes the status history as JSON, in the page's order.
+func writeStatusJSON(w http.ResponseWriter, version string, started time.Time, entries []status.Entry) {
+	doc := statusDocument{Version: version, Started: started.UTC().Truncate(time.Second), Hostnames: []statusJSONRow{}}
+	for _, e := range entries {
+		row := statusJSONRow{Hostname: e.Hostname, Status: e.Status, Addresses: []string{}, LastUpdate: e.Seen.UTC().Truncate(time.Second)}
+		for _, addr := range e.Addresses {
+			row.Addresses = append(row.Addresses, addr.String())
+		}
+		if !e.Changed.IsZero() {
+			changed := e.Changed.UTC().Truncate(time.Second)
+			row.LastChange = &changed
+		}
+		doc.Hostnames = append(doc.Hostnames, row)
+	}
+	body, err := json.Marshal(doc)
+	if err != nil {
+		slog.Error("rendering status JSON failed", "error", err.Error())
+		http.Error(w, "500 Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(append(body, '\n'))
 }

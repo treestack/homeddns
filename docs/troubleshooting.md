@@ -17,7 +17,5 @@ Look at the log first (`docker logs homeddns`, the add-on's Log tab,
 | `911`, log mentions the rate limit | netcup rejected the call because of its API rate limit; HomeDDNS does not retry. Lower the update frequency of your router. |
 | `405` | The update endpoints only accept `GET`; check the client's request method. |
 | The server stops with `TRUSTED_PROXIES`, `PORT` or a certificate file in the error | An invalid setting, see [Settings](settings.md#precedence-and-validation). |
+| A changed `*_FILE` secret has no effect | Secret files are read at startup only; restart HomeDDNS ([Rotating secrets](secrets.md#rotating-secrets)). |
 | The router's address is blocked after changing the password | Wait out the 15-minute window; see [Failed logins](security.md#failed-logins). |
-| The log says `secrets not reloaded` | A `*_FILE` secret changed, but a file is missing or empty or the provider could not be created from the new values. The old credentials stay in use; fix the file named in the log, it is applied at the next check ([Secrets](secrets.md#reloading-rotated-secrets)). |
-| `911` after a secret rotation | The new credentials were applied (see `reloaded secrets` in the log) but the DNS provider rejects them. Put working credentials into the file; they are applied automatically. |
-| A rotated secret is not picked up | Only secrets given as `*_FILE` are reloaded, and only if `SECRET_RELOAD_INTERVAL` is not `0`. A Kubernetes Secret mounted with `subPath` is never updated; mount the whole volume. |

@@ -7,7 +7,7 @@ Protects the update endpoints with HTTP Basic Authentication and slows down pass
 ## Requirements
 
 ### Requirement: Basic authentication on update endpoints
-Every request to an update endpoint or to `/status` SHALL carry HTTP Basic credentials equal to `AUTH_USERNAME` and `AUTH_PASSWORD`, except a `/status` request authenticated by a proxy user header. Missing, malformed or wrong credentials SHALL be answered with HTTP 401 and the header `WWW-Authenticate: Basic realm="DynDNS"`, without contacting the provider.
+Every request to an update endpoint, to `/status` or to `/metrics` SHALL carry HTTP Basic credentials equal to `AUTH_USERNAME` and `AUTH_PASSWORD`, except a `/status` request authenticated by a proxy user header. Missing, malformed or wrong credentials SHALL be answered with HTTP 401 and the header `WWW-Authenticate: Basic realm="DynDNS"`, without contacting the provider.
 
 #### Scenario: Correct credentials
 - **WHEN** a request carries the configured username and password
@@ -27,6 +27,10 @@ Every request to an update endpoint or to `/status` SHALL carry HTTP Basic crede
 
 #### Scenario: Status page without credentials
 - **WHEN** a request to `/status` carries no credentials and no proxy user header
+- **THEN** the response is HTTP 401 with the `WWW-Authenticate` header
+
+#### Scenario: Metrics without credentials
+- **WHEN** a request to `/metrics` carries no credentials, even with a proxy user header from a trusted proxy
 - **THEN** the response is HTTP 401 with the `WWW-Authenticate` header
 
 ### Requirement: Plain-text password

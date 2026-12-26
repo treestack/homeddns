@@ -171,6 +171,8 @@ func TestHelpWithoutSettings(t *testing.T) {
 		{[]string{"update", "home.example.com", "--help"}, "--type A|AAAA"},
 		{[]string{"help", "update"}, "--type A|AAAA"},
 		{[]string{"version", "--help"}, "Print the version"},
+		{[]string{"health", "--help"}, "Check the local server"},
+		{[]string{"help", "health"}, "Check the local server"},
 	}
 	for _, test := range tests {
 		t.Run(strings.Join(test.args, " "), func(t *testing.T) {

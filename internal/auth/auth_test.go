@@ -13,6 +13,7 @@ import (
 
 	"github.com/treestack/homeddns/internal/clientip"
 	"github.com/treestack/homeddns/internal/logging"
+	"github.com/treestack/homeddns/internal/metrics"
 )
 
 type clock struct{ now time.Time }
@@ -437,35 +438,23 @@ func TestMiddlewareUserHeaderRespectsLimit(t *testing.T) {
 	}
 }
 
-func TestReplacedCredentials(t *testing.T) {
+func TestMiddlewareCountsFailuresAndBlocks(t *testing.T) {
 	h := newHarness(t, "")
-	creds := NewCredentials("dyndns", "old-password")
-	limiter := NewLimiter(h.clock.Now)
-	h.handler = Middleware(Config{Credentials: creds, Limiter: limiter},
-		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-
-	if rec := h.do("198.51.0.10:1", "", basic("dyndns", "old-password")); rec.Code != http.StatusOK {
-		t.Fatalf("old password before the change: %d", rec.Code)
-	}
-	creds.Set("router", "new-password")
-	if rec := h.do("198.51.0.10:1", "", basic("dyndns", "old-password")); rec.Code != http.StatusUnauthorized {
-		t.Errorf("old credentials after the change: %d, want 401", rec.Code)
-	}
-	if rec := h.do("198.51.0.10:1", "", basic("router", "new-password")); rec.Code != http.StatusOK {
-		t.Errorf("new credentials after the change: %d, want 200", rec.Code)
-	}
-}
-
-func TestBlockedClientStaysBlockedAfterReplacement(t *testing.T) {
-	h := newHarness(t, "")
-	creds := NewCredentials("dyndns", "old-password")
-	h.handler = Middleware(Config{Credentials: creds, Limiter: NewLimiter(h.clock.Now)},
+	counters := metrics.New()
+	h.handler = Middleware(Config{Username: "dyndns", Password: "correct horse", Limiter: NewLimiter(h.clock.Now), Metrics: counters},
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	for i := 0; i < MaxFailures; i++ {
-		h.do("198.51.0.10:1", "", basic("dyndns", fmt.Sprintf("guess-%d", i)))
+		h.do("198.51.0.10:1", "", basic("dyndns", "wrong"))
 	}
-	creds.Set("dyndns", "new-password")
-	if rec := h.do("198.51.0.10:1", "", basic("dyndns", "new-password")); rec.Code != http.StatusTooManyRequests {
-		t.Errorf("blocked client after the change: %d, want 429", rec.Code)
+	h.do("198.51.0.10:1", "", basic("dyndns", "correct horse")) // blocked
+	h.do("198.51.0.20:1", "", basic("dyndns", "correct horse")) // success, not counted
+	var out strings.Builder
+	if err := metrics.Write(&out, counters, nil, "test", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"homeddns_failed_logins_total 10\n", "homeddns_blocked_requests_total 1\n"} {
+		if !strings.Contains(out.String(), line) {
+			t.Errorf("missing %q in:\n%s", line, out.String())
+		}
 	}
 }

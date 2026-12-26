@@ -53,18 +53,6 @@ func ReadSecretFile(path string) (string, error) {
 	return value, nil
 }
 
-// SecretFiles returns the secret settings whose file variant is set in the
-// given lookup, with the file path of each.
-func SecretFiles(direct func(string) string) map[string]string {
-	files := map[string]string{}
-	for _, name := range SecretNames {
-		if path := direct(fileSetting(name)); path != "" {
-			files[name] = path
-		}
-	}
-	return files
-}
-
 // checkSecretFiles validates the file variants at startup: a secret must not
 // be given both directly and as a file, and its file must be readable and
 // not empty.

@@ -103,7 +103,7 @@ footer { margin-top: 32px; color: var(--faint); font-size: 12px; }
 {{else}}
 <div class="waiting"><p>Entries appear after your router's next update. History is kept in memory and starts empty after a restart.</p></div>
 {{end}}
-<footer>Refreshes every minute.</footer>
+<footer>{{with .Version}}Version {{.}} · {{end}}Refreshes every minute.</footer>
 </main>
 </body>
 </html>

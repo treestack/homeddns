@@ -24,6 +24,9 @@ Assistant add-on and Kubernetes manifests.
 - `deploy/kubernetes`: kustomize base and overlays.
 - `openspec/specs/`: the specification of every capability (source of truth
   for behaviour); `openspec/changes/`: work in progress and the archive.
+  Don't read `openspec/changes/archive/` by default: it is history, and
+  `openspec/specs/` already holds its outcome. Look there only when asked,
+  or to find out why a requirement was made.
 
 ## Tooling
 
