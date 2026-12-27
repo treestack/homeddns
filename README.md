@@ -93,6 +93,17 @@ run is the reminder for Go.
 2. Run `providertest.RunContract` against it in its tests.
 3. Add a blank import of the package to `main.go`.
 
+## How this project is built
+
+HomeDDNS is developed with AI coding assistants (Claude), and every line of
+code is read and verified by a human before it is merged. Each change starts
+as a written specification in `openspec/`, lands through a pull request, and
+is merged by the maintainer only after review and a passing CI run: tests,
+race detector, `go vet`, vulnerability scan and linters. Provider code is
+tested against in-memory fakes of each API; nothing runs against a real DNS
+provider without the maintainer's consent. [AGENTS.md](AGENTS.md) holds the
+rules the assistants follow.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
