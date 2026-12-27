@@ -7,6 +7,12 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- The status page no longer breaks "updated … ago" or "changed … ago" across
+  two lines next to a long IPv6 address, and on phones the addresses shrink
+  to fit on one line instead of wrapping. The page is also a little wider.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added
