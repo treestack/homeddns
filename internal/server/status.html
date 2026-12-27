@@ -81,7 +81,8 @@ footer { margin-top: 32px; color: var(--faint); font-size: 12px; }
   li { grid-template-columns: 1fr; }
   .ips { grid-column: 1; grid-row: auto; margin: 8px 0 0 20px; justify-content: start; grid-template-columns: auto 1fr; }
   .ip dt { text-align: left; }
-  .ip dd { font-size: 15px; }
+  /* A full IPv6 address is 39 monospace characters (about 23.4em); shrink to fit beside the label. */
+  .ip dd { font-size: min(15px, calc((100vw - 108px) / 23.5)); }
 }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none !important; } }
 </style>
