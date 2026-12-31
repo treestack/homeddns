@@ -89,7 +89,7 @@ func TestZoneDiscovery(t *testing.T) {
 
 	// Cached: no further zone listing for the same hostname.
 	calls := api.zoneCalls
-	if _, err := client.Get(ctx, "", "A.Dyn.Example.com.", "A"); err != nil {
+	if _, _, err := client.lookup(ctx, "a.dyn.example.com", "A"); err != nil {
 		t.Fatal(err)
 	}
 	if api.zoneCalls != calls {
@@ -99,33 +99,18 @@ func TestZoneDiscovery(t *testing.T) {
 
 func TestNoZone(t *testing.T) {
 	client, api := testClient(t)
-	_, err := client.Get(ctx, "", "home.example.org", "A")
-	if err == nil || !strings.Contains(err.Error(), "home.example.org") || errors.Is(err, provider.ErrNotFound) {
+	_, _, err := client.lookup(ctx, "home.example.org", "A")
+	if err == nil || !strings.Contains(err.Error(), "home.example.org") {
 		t.Fatalf("err = %v, want an error naming the hostname", err)
 	}
 	// Failures are not cached.
 	calls := api.zoneCalls
 	api.addZone("orgzone", "example.org")
-	if _, err := client.Get(ctx, "", "home.example.org", "A"); !errors.Is(err, provider.ErrNotFound) {
-		t.Fatalf("after adding the zone: err = %v, want ErrNotFound", err)
+	if _, _, err := client.lookup(ctx, "home.example.org", "A"); err != nil {
+		t.Fatalf("after adding the zone: err = %v", err)
 	}
 	if api.zoneCalls == calls {
 		t.Fatal("failed lookup was cached")
-	}
-}
-
-func TestGet(t *testing.T) {
-	client, api := testClient(t)
-	api.add(zoneID, dnsRecord{Type: "A", Name: "home.example.com", Content: "198.51.0.10", TTL: 300})
-	api.add(zoneID, dnsRecord{Type: "AAAA", Name: "proxied.example.com", Content: "2a01:4f8::10", TTL: 1, Proxied: true})
-
-	got, err := client.Get(ctx, "", "home.example.com", "a")
-	if err != nil || got.Value != "198.51.0.10" || got.TTL != 300 || got.Type != "A" || got.Name != "home.example.com" {
-		t.Fatalf("Get = %+v, %v", got, err)
-	}
-	got, err = client.Get(ctx, "", "proxied.example.com", "AAAA")
-	if err != nil || got.TTL != 0 {
-		t.Fatalf("proxied Get = %+v, %v; want TTL 0", got, err)
 	}
 }
 
@@ -217,39 +202,6 @@ func TestUpsertKeepsProxyCommentAndTags(t *testing.T) {
 	got := api.all(zoneID, "home.example.com", "A")
 	if len(got) != 1 || !got[0].Proxied || got[0].TTL != autoTTL || got[0].Comment != "router" || !slices.Equal(got[0].Tags, []string{"home:yes"}) {
 		t.Fatalf("records = %+v, want proxied with TTL 1, comment and tags kept", got)
-	}
-}
-
-func TestDeleteOneOfSeveral(t *testing.T) {
-	client, api := testClient(t)
-	api.add(zoneID, dnsRecord{Type: "A", Name: "home.example.com", Content: "198.51.0.10", TTL: 60})
-	api.add(zoneID, dnsRecord{Type: "A", Name: "home.example.com", Content: "198.51.0.11", TTL: 60})
-	if err := client.Delete(ctx, "", record("198.51.0.10")); err != nil {
-		t.Fatal(err)
-	}
-	if got := contents(api.all(zoneID, "home.example.com", "A")); !slices.Equal(got, []string{"198.51.0.11"}) {
-		t.Fatalf("records = %v", got)
-	}
-}
-
-func TestDeleteDoesNotRemoveNewerUpdate(t *testing.T) {
-	client, api := testClient(t)
-	api.add(zoneID, dnsRecord{Type: "A", Name: "home.example.com", Content: "198.51.0.10", TTL: 60})
-	other, _ := testClient(t)
-	other.base, other.http = client.base, client.http
-	api.beforeBatch = func() {
-		api.beforeBatch = nil
-		if _, err := other.Upsert(ctx, "", record("198.51.0.30")); err != nil {
-			t.Error(err)
-		}
-	}
-
-	err := client.Delete(ctx, "", record("198.51.0.10"))
-	if err == nil || errors.Is(err, provider.ErrNotFound) {
-		t.Fatalf("Delete = %v, want a failed delete", err)
-	}
-	if got := contents(api.all(zoneID, "home.example.com", "A")); !slices.Equal(got, []string{"198.51.0.30"}) {
-		t.Fatalf("records = %v, want the newer update kept", got)
 	}
 }
 

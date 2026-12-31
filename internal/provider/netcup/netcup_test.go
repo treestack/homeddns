@@ -85,9 +85,9 @@ func TestWaitingForSessionRespectsDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	_, err := client.Get(ctx, "example.com", "home.example.com", "A")
+	_, err := client.records(ctx, "example.com")
 	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("Get = %v, want a deadline error", err)
+		t.Fatalf("records = %v, want a deadline error", err)
 	}
 	if waited := time.Since(start); waited > time.Second {
 		t.Fatalf("waited %v after the deadline", waited)
@@ -111,7 +111,7 @@ func TestSessionReused(t *testing.T) {
 	}
 
 	now = now.Add(11 * time.Minute)
-	client.Get(ctx, "example.com", "home.example.com", "A")
+	client.records(ctx, "example.com")
 	if api.count("login") != 2 {
 		t.Fatalf("idle session not replaced: logins = %d, want 2", api.count("login"))
 	}
@@ -125,7 +125,7 @@ func TestConcurrentFirstUse(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			client.Get(ctx, "example.com", "home.example.com", "A")
+			client.records(ctx, "example.com")
 		}()
 	}
 	wg.Wait()
@@ -137,12 +137,12 @@ func TestConcurrentFirstUse(t *testing.T) {
 func TestRetryAfterRejectedSession(t *testing.T) {
 	api := newFakeAPI(t, dnsRecord{Hostname: "home", Type: "A", Destination: "198.51.0.10"})
 	client := api.client()
-	client.Get(ctx, "example.com", "home.example.com", "A")
+	client.records(ctx, "example.com")
 	api.expireSessions()
 
-	got, err := client.Get(ctx, "example.com", "home.example.com", "A")
-	if err != nil || got.Value != "198.51.0.10" {
-		t.Fatalf("Get after expiry = %+v, %v", got, err)
+	got, err := client.records(ctx, "example.com")
+	if err != nil || len(got) != 1 || got[0].Destination != "198.51.0.10" {
+		t.Fatalf("records after expiry = %+v, %v", got, err)
 	}
 	if api.count("login") != 2 {
 		t.Fatalf("logins = %d, want 2", api.count("login"))
@@ -152,7 +152,7 @@ func TestRetryAfterRejectedSession(t *testing.T) {
 func TestPersistentRejection(t *testing.T) {
 	api := newFakeAPI(t)
 	api.rejectAll = true
-	_, err := api.client().Get(ctx, "example.com", "home.example.com", "A")
+	_, err := api.client().records(ctx, "example.com")
 	if err == nil || !strings.Contains(err.Error(), "infoDnsRecords") {
 		t.Fatalf("err = %v, want error naming infoDnsRecords", err)
 	}
@@ -168,7 +168,7 @@ func TestRateLimit(t *testing.T) {
 
 	api := newFakeAPI(t)
 	api.rateLimit = true
-	_, err := api.client().Get(ctx, "example.com", "home.example.com", "A")
+	_, err := api.client().records(ctx, "example.com")
 	if err == nil {
 		t.Fatal("rate-limited call succeeded")
 	}
@@ -185,7 +185,7 @@ func TestRateLimit(t *testing.T) {
 
 func TestHTTPError(t *testing.T) {
 	client := newClient(credentials{"1", "k", "p"}, "http://127.0.0.1:1/unreachable")
-	_, err := client.Get(ctx, "example.com", "home.example.com", "A")
+	_, err := client.records(ctx, "example.com")
 	if err == nil || !strings.Contains(err.Error(), "login") {
 		t.Fatalf("err = %v, want error naming login", err)
 	}
@@ -197,7 +197,7 @@ func TestLogoutOnClose(t *testing.T) {
 	if err := client.Close(ctx); err != nil || api.count("logout") != 0 {
 		t.Fatalf("Close without session: err=%v logouts=%d", err, api.count("logout"))
 	}
-	client.Get(ctx, "example.com", "home.example.com", "A")
+	client.records(ctx, "example.com")
 	if err := client.Close(ctx); err != nil || api.count("logout") != 1 {
 		t.Fatalf("Close: err=%v logouts=%d", err, api.count("logout"))
 	}
@@ -259,37 +259,6 @@ func TestUpsertIgnoresTTL(t *testing.T) {
 	}
 }
 
-func TestGetHasNoTTL(t *testing.T) {
-	api := newFakeAPI(t, dnsRecord{Hostname: "home", Type: "A", Destination: "198.51.0.10"})
-	got, err := api.client().Get(ctx, "example.com", "home.example.com", "A")
-	if err != nil || got.TTL != 0 || got.Value != "198.51.0.10" {
-		t.Fatalf("Get = %+v, %v", got, err)
-	}
-}
-
-func TestDeleteSendsDeleteFlag(t *testing.T) {
-	api := newFakeAPI(t,
-		dnsRecord{Hostname: "home", Type: "A", Destination: "198.51.0.10"},
-		dnsRecord{Hostname: "home", Type: "AAAA", Destination: "2a01:4f8::10"},
-	)
-	err := api.client().Delete(ctx, "example.com", provider.Record{Name: "home.example.com", Type: "A", Value: "198.51.0.10"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sent := api.lastUpdate(t)
-	if len(sent.Records) != 1 || !sent.Records[0].Delete || sent.Records[0].ID != "101" {
-		t.Fatalf("sent %+v", sent.Records)
-	}
-	if api.has("home", "A", "198.51.0.10") || !api.has("home", "AAAA", "2a01:4f8::10") {
-		t.Fatal("wrong record deleted")
-	}
-
-	err = api.client().Delete(ctx, "example.com", provider.Record{Name: "home.example.com", Type: "AAAA", Value: "2a01:4f8::99"})
-	if !errors.Is(err, provider.ErrNotFound) {
-		t.Fatalf("Delete with stale value: %v", err)
-	}
-}
-
 func TestSecretsNotLogged(t *testing.T) {
 	var logs bytes.Buffer
 	logging.Init(&logs)
@@ -300,7 +269,7 @@ func TestSecretsNotLogged(t *testing.T) {
 	client := api.client()
 	client.Upsert(ctx, "example.com", provider.Record{Name: "home.example.com", Type: "A", Value: "198.51.0.10"})
 	api.expireSessions()
-	client.Get(ctx, "example.com", "home.example.com", "A")
+	client.records(ctx, "example.com")
 	client.Close(ctx)
 
 	for _, secret := range []string{"the-password", "the-key", "12345", "session-1", "session-2"} {
@@ -313,27 +282,27 @@ func TestSecretsNotLogged(t *testing.T) {
 func TestClassifiedFailures(t *testing.T) {
 	api := newFakeAPI(t)
 	wrongKey := newClient(credentials{customer: "12345", apiKey: "wrong", password: "the-password"}, api.server.URL)
-	_, err := wrongKey.Get(ctx, "example.com", "home.example.com", "A")
+	_, err := wrongKey.records(ctx, "example.com")
 	if got := provider.Classify(err); got != failure.CredentialsRejected {
 		t.Errorf("rejected login: %q (%v)", got, err)
 	}
 
 	limited := newFakeAPI(t)
 	limited.rateLimit = true
-	_, err = limited.client().Get(ctx, "example.com", "home.example.com", "A")
+	_, err = limited.client().records(ctx, "example.com")
 	if got := provider.Classify(err); got != failure.RateLimited {
 		t.Errorf("status 4013: %q (%v)", got, err)
 	}
 
 	unreachable := newClient(credentials{"1", "k", "p"}, "http://127.0.0.1:1/unreachable")
-	_, err = unreachable.Get(ctx, "example.com", "home.example.com", "A")
+	_, err = unreachable.records(ctx, "example.com")
 	if got := provider.Classify(err); got != failure.ProviderUnreachable {
 		t.Errorf("unreachable API: %q (%v)", got, err)
 	}
 
 	rejected := newFakeAPI(t)
 	rejected.rejectAll = true
-	_, err = rejected.client().Get(ctx, "example.com", "home.example.com", "A")
+	_, err = rejected.client().records(ctx, "example.com")
 	if got := provider.Classify(err); got != failure.ProviderError {
 		t.Errorf("rejected session call: %q (%v)", got, err)
 	}

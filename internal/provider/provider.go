@@ -5,14 +5,7 @@
 // init function; package main imports every provider package.
 package provider
 
-import (
-	"context"
-	"errors"
-)
-
-// ErrNotFound reports that no record with the requested name, type (and,
-// for Delete, value) exists.
-var ErrNotFound = errors.New("record not found")
+import "context"
 
 // Record is one address record. Name is the fully qualified hostname,
 // lower case and without a trailing dot; Type is "A" or "AAAA". A TTL of
@@ -24,20 +17,15 @@ type Record struct {
 	TTL   int
 }
 
-// Provider changes records at a DNS service. Every method gets the zone
-// the core determined for the hostname; providers that discover zones on
-// their own may ignore it.
+// Provider changes records at a DNS service. Upsert gets the zone the core
+// determined for the hostname; providers that discover zones on their own
+// may ignore it.
 type Provider interface {
 	// Name returns the name the provider is registered under.
 	Name() string
-	// Get returns the record with the given name and type, or ErrNotFound.
-	Get(ctx context.Context, zone, name, recordType string) (Record, error)
 	// Upsert creates or replaces the record. If the record already has
 	// the requested value it sends nothing and reports changed=false.
 	Upsert(ctx context.Context, zone string, record Record) (changed bool, err error)
-	// Delete removes the record only if it still holds record.Value;
-	// otherwise it changes nothing and returns ErrNotFound.
-	Delete(ctx context.Context, zone string, record Record) error
 	// Close releases sessions and other resources.
 	Close(ctx context.Context) error
 }

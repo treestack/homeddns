@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 )
@@ -141,17 +140,9 @@ func (api *fakeAPI) handle(w http.ResponseWriter, r *http.Request) {
 func (api *fakeAPI) apply(change dnsRecord) {
 	for i, existing := range api.records {
 		if change.ID != "" && existing.ID == change.ID {
-			if change.Delete {
-				api.records = append(api.records[:i], api.records[i+1:]...)
-			} else {
-				api.records[i] = change
-			}
+			api.records[i] = change
 			return
 		}
-	}
-	if change.Delete {
-		api.t.Errorf("delete of unknown record %+v", change)
-		return
 	}
 	api.nextID++
 	change.ID = strconv.Itoa(api.nextID)
@@ -166,15 +157,4 @@ func (api *fakeAPI) lastUpdate(t *testing.T) dnsRecordSet {
 		t.Fatal("no updateDnsRecords call")
 	}
 	return api.updates[len(api.updates)-1]
-}
-
-func (api *fakeAPI) has(hostname, recordType, destination string) bool {
-	api.mu.Lock()
-	defer api.mu.Unlock()
-	for _, r := range api.records {
-		if strings.EqualFold(r.Hostname, hostname) && r.Type == recordType && r.Destination == destination {
-			return true
-		}
-	}
-	return false
 }

@@ -26,8 +26,6 @@ type fakeAPI struct {
 	recordCalls int
 	batches     []batch
 
-	// beforeBatch runs at the start of a batch request, without the lock.
-	beforeBatch func()
 	// failBatch makes every batch fail with this error.
 	failBatch *apiError
 }
@@ -164,9 +162,6 @@ func (f *fakeAPI) listRecords(w http.ResponseWriter, r *http.Request, zoneID str
 }
 
 func (f *fakeAPI) batch(w http.ResponseWriter, r *http.Request, zoneID string) {
-	if f.beforeBatch != nil {
-		f.beforeBatch()
-	}
 	var b batch
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
 		reply(w, http.StatusBadRequest, nil, nil, apiError{Code: 9207, Message: "Request body is invalid."})

@@ -34,28 +34,28 @@ func TestContract(t *testing.T) {
 	})
 }
 
-func TestGet(t *testing.T) {
+func TestFind(t *testing.T) {
 	client, api := testClient()
 	api.addSet("ZEXAMPLE", "*.example.com", "A", 300, "198.51.0.10", "198.51.0.11")
 	api.addSet("ZEXAMPLE", "home2.example.com", "A", 60, "198.51.0.20")
 
-	got, err := client.Get(ctx, "example.com", "*.example.com", "A")
-	if err != nil || got.Value != "198.51.0.10" || got.TTL != 300 || got.Type != "A" || got.Name != "*.example.com" {
-		t.Fatalf("wildcard Get = %+v, %v", got, err)
+	got, err := client.find(ctx, "ZEXAMPLE", "*.example.com", "A")
+	if err != nil || !slices.Equal(values(got), []string{"198.51.0.10", "198.51.0.11"}) || aws.ToInt64(got.TTL) != 300 {
+		t.Fatalf("wildcard find = %+v, %v", got, err)
 	}
-	if _, err := client.Get(ctx, "example.com", "home.example.com", "A"); !errors.Is(err, provider.ErrNotFound) {
+	if _, err := client.find(ctx, "ZEXAMPLE", "home.example.com", "A"); !errors.Is(err, errNotFound) {
 		t.Fatalf("neighbouring record returned: %v", err)
 	}
-	if _, err := client.Get(ctx, "example.com", "*.example.com", "AAAA"); !errors.Is(err, provider.ErrNotFound) {
+	if _, err := client.find(ctx, "ZEXAMPLE", "*.example.com", "AAAA"); !errors.Is(err, errNotFound) {
 		t.Fatalf("other type returned: %v", err)
 	}
 }
 
-func TestGetRefusesAliasRecords(t *testing.T) {
+func TestUpsertRefusesAliasRecords(t *testing.T) {
 	client, api := testClient()
 	api.addSet("ZEXAMPLE", "home.example.com", "A", 0)
 	api.sets["ZEXAMPLE"][0].AliasTarget = &types.AliasTarget{DNSName: aws.String("lb.example.net.")}
-	if _, err := client.Upsert(ctx, "example.com", record("home.example.com", "A", "198.51.0.10", 60)); err == nil || errors.Is(err, provider.ErrNotFound) {
+	if _, err := client.Upsert(ctx, "example.com", record("home.example.com", "A", "198.51.0.10", 60)); err == nil || errors.Is(err, errNotFound) {
 		t.Fatalf("alias record overwritten: %v", err)
 	}
 	if len(api.sentChanges()) != 0 {
@@ -101,58 +101,6 @@ func TestUpsert(t *testing.T) {
 				t.Fatalf("UPSERT set = %s ttl %d values %v", aws.ToString(set.Name), aws.ToInt64(set.TTL), values(set))
 			}
 		})
-	}
-}
-
-func TestDelete(t *testing.T) {
-	tests := []struct {
-		name      string
-		existing  []string
-		remaining []string // nil: set deleted
-		notFound  bool
-	}{
-		{"single value", []string{"198.51.0.10"}, nil, false},
-		{"value gone", []string{"198.51.0.20"}, []string{"198.51.0.20"}, true},
-		{"multi value", []string{"198.51.0.10", "198.51.0.11"}, []string{"198.51.0.11"}, false},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			client, api := testClient()
-			api.addSet("ZEXAMPLE", "home.example.com", "A", 300, test.existing...)
-			err := client.Delete(ctx, "example.com", record("home.example.com", "A", "198.51.0.10", 0))
-			if test.notFound != errors.Is(err, provider.ErrNotFound) || (!test.notFound && err != nil) {
-				t.Fatalf("Delete = %v, want notFound=%v", err, test.notFound)
-			}
-			vals, ttl, ok := api.set("ZEXAMPLE", "home.example.com", "A")
-			if test.remaining == nil {
-				if ok {
-					t.Fatalf("set still exists: %v", vals)
-				}
-				return
-			}
-			if !ok || !slices.Equal(vals, test.remaining) || ttl != 300 {
-				t.Fatalf("remaining = %v ttl %d, want %v ttl 300", vals, ttl, test.remaining)
-			}
-		})
-	}
-}
-
-func TestDeleteDoesNotOverwriteConcurrentChange(t *testing.T) {
-	client, api := testClient()
-	api.addSet("ZEXAMPLE", "home.example.com", "A", 300, "198.51.0.10", "198.51.0.11")
-	// Another update replaces the set after the delete has read it.
-	api.beforeChange = func() {
-		api.beforeChange = nil
-		if _, err := client.Upsert(ctx, "example.com", record("home.example.com", "A", "198.51.0.30", 60)); err != nil {
-			t.Errorf("concurrent update: %v", err)
-		}
-	}
-	err := client.Delete(ctx, "example.com", record("home.example.com", "A", "198.51.0.10", 0))
-	if err == nil || errors.Is(err, provider.ErrNotFound) {
-		t.Fatalf("Delete = %v, want a failed change", err)
-	}
-	if vals, ttl, _ := api.set("ZEXAMPLE", "home.example.com", "A"); !slices.Equal(vals, []string{"198.51.0.30"}) || ttl != 60 {
-		t.Fatalf("set = %v ttl %d, want the concurrent update kept", vals, ttl)
 	}
 }
 
