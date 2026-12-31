@@ -173,7 +173,7 @@ func TestUpdateCore(t *testing.T) {
 
 	client, api := testClient()
 	api.addSet("ZEXAMPLE", "home.example.com", "A", 60, "198.51.0.10")
-	service := &update.Service{Provider: client, TTL: 60, CleanupStaleRecord: true}
+	service := &update.Service{Provider: client, TTL: 60}
 
 	result := service.Apply(ctx, update.Input{Hostname: "home.example.com", MyIP: "198.51.0.10", MyIPv6: "2a01:4f8::10"})
 	if result.Status != update.Good || result.AddressList() != "198.51.0.10,2a01:4f8::10" {
@@ -184,13 +184,13 @@ func TestUpdateCore(t *testing.T) {
 		t.Fatalf("repeat = %s, want nochg", result.Status)
 	}
 
-	// IPv6 only: the stale A record is cleaned up.
+	// IPv6 only: the A record stays.
 	result = service.Apply(ctx, update.Input{Hostname: "home.example.com", MyIPv6: "2a01:4f8::20"})
 	if result.Status != update.Good {
-		t.Fatalf("ipv6 update = %s", result.Status)
+		t.Fatalf("ipv6 update = %s\n%s", result.Status, logs.String())
 	}
-	if _, _, ok := api.set("ZEXAMPLE", "home.example.com", "A"); ok {
-		t.Fatalf("stale A record not deleted:\n%s", logs.String())
+	if vals, _, _ := api.set("ZEXAMPLE", "home.example.com", "A"); !slices.Equal(vals, []string{"198.51.0.10"}) {
+		t.Fatalf("A = %v, want it unchanged", vals)
 	}
 	if vals, _, _ := api.set("ZEXAMPLE", "home.example.com", "AAAA"); !slices.Equal(vals, []string{"2a01:4f8::20"}) {
 		t.Fatalf("AAAA = %v", vals)

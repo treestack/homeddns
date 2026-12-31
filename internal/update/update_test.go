@@ -220,74 +220,19 @@ func TestApplyLogsOutcome(t *testing.T) {
 	}
 }
 
-func TestCleanup(t *testing.T) {
-	const name = "home.example.com"
-	tests := []struct {
-		name       string
-		enabled    bool
-		in         Input
-		existing   []provider.Record
-		failOn     string
-		wantA      bool // A record still present afterwards
-		wantStatus Status
-	}{
-		{"disabled", false, Input{MyIPv6: "2a01:4f8::10"}, []provider.Record{record(name, "A", "198.51.0.10")}, "", true, Good},
-		{"switch to ipv6", true, Input{MyIPv6: "2a01:4f8::10"}, []provider.Record{record(name, "A", "198.51.0.10")}, "", false, Good},
-		{"nochg also cleans", true, Input{MyIPv6: "2a01:4f8::10"},
-			[]provider.Record{record(name, "A", "198.51.0.10"), record(name, "AAAA", "2a01:4f8::10")}, "", false, NoChange},
-		{"no stale record", true, Input{MyIPv6: "2a01:4f8::10"}, nil, "", false, Good},
-		{"dual stack", true, Input{MyIP: "198.51.0.20", MyIPv6: "2a01:4f8::10"}, []provider.Record{record(name, "A", "198.51.0.10")}, "", true, Good},
-		{"update failed", true, Input{MyIPv6: "2a01:4f8::10"}, []provider.Record{record(name, "A", "198.51.0.10")}, "upsert", true, Failure},
-		{"delete fails", true, Input{MyIPv6: "2a01:4f8::10"}, []provider.Record{record(name, "A", "198.51.0.10")}, "delete", true, Good},
-		{"get fails", true, Input{MyIPv6: "2a01:4f8::10"}, []provider.Record{record(name, "A", "198.51.0.10")}, "get", true, Good},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			logs := captureLogs(t)
-			fake := providertest.NewFake(test.existing...)
-			fake.Hook = func(_ context.Context, op string, _ provider.Record) error {
-				if op == test.failOn {
-					return errors.New(op + " failed")
-				}
-				return nil
-			}
-			in := test.in
-			in.Hostname = name
-			result := (&Service{Provider: fake, CleanupStaleRecord: test.enabled}).Apply(context.Background(), in)
-			if result.Status != test.wantStatus {
-				t.Fatalf("status = %s, want %s", result.Status, test.wantStatus)
-			}
-			if _, ok := fake.Record(name, "A"); ok != test.wantA {
-				t.Fatalf("A record present = %v, want %v (calls %v)", ok, test.wantA, fake.Calls())
-			}
-			if (test.failOn == "delete" || test.failOn == "get") && !strings.Contains(logs.String(), "level=WARN") {
-				t.Errorf("cleanup failure not logged as warning:\n%s", logs)
-			}
-			if test.name == "switch to ipv6" && !strings.Contains(logs.String(), "deleted stale record") {
-				t.Errorf("deletion not logged:\n%s", logs)
-			}
-		})
-	}
-}
-
-func TestCleanupConcurrentChange(t *testing.T) {
+func TestSingleFamilyKeepsOtherRecord(t *testing.T) {
 	captureLogs(t)
 	const name = "home.example.com"
 	fake := providertest.NewFake(record(name, "A", "198.51.0.10"))
-	fake.Hook = func(ctx context.Context, op string, _ provider.Record) error {
-		if op == "delete" {
-			// Someone else changes the A record between read and delete.
-			fake.Hook = nil
-			fake.Upsert(ctx, "example.com", record(name, "A", "198.51.0.20"))
-		}
-		return nil
-	}
-	result := (&Service{Provider: fake, CleanupStaleRecord: true}).Apply(context.Background(), Input{Hostname: name, MyIPv6: "2a01:4f8::10"})
+	result := (&Service{Provider: fake}).Apply(context.Background(), Input{Hostname: name, MyIPv6: "2a01:4f8::10"})
 	if result.Status != Good {
 		t.Fatalf("status = %s", result.Status)
 	}
-	if a, ok := fake.Record(name, "A"); !ok || a.Value != "198.51.0.20" {
-		t.Fatalf("concurrently changed record was deleted: %+v %v", a, ok)
+	if a, ok := fake.Record(name, "A"); !ok || a.Value != "198.51.0.10" {
+		t.Fatalf("A record = %+v, %v; want it unchanged (calls %v)", a, ok, fake.Calls())
+	}
+	if calls := fake.Calls(); len(calls) != 1 {
+		t.Fatalf("provider calls = %v, want only the AAAA upsert", calls)
 	}
 }
 

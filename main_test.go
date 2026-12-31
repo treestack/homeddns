@@ -116,13 +116,13 @@ func TestSummaryShowsPortFlag(t *testing.T) {
 func TestServerPassesSettings(t *testing.T) {
 	h := newHarness(t, map[string]string{
 		"DOMAIN": "example.com", "DNS_TTL": "120", "ALLOWED_HOSTNAMES": "home.example.com",
-		"ALLOW_PRIVATE_IPS": "true", "CLEANUP_STALE_RECORD": "true", "TRUSTED_PROXIES": "10.0.0.0/8",
+		"ALLOW_PRIVATE_IPS": "true", "TRUSTED_PROXIES": "10.0.0.0/8",
 	})
 	if err := run(h.env, []string{"server"}); err != nil {
 		t.Fatal(err)
 	}
 	s := h.served.Service
-	if s.Domain != "example.com" || s.TTL != 120 || len(s.Allowlist) != 1 || !s.AllowPrivateIPs || !s.CleanupStaleRecord ||
+	if s.Domain != "example.com" || s.TTL != 120 || len(s.Allowlist) != 1 || !s.AllowPrivateIPs ||
 		len(h.served.TrustedProxies) != 1 || h.served.Username != "u" || h.served.Password != "p" {
 		t.Fatalf("settings not passed: %+v %+v", h.served, s)
 	}

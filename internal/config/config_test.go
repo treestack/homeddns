@@ -55,7 +55,7 @@ func TestDefaults(t *testing.T) {
 	}
 	if config.Port != 8053 || config.TTL != 60 || config.TLS || config.Provider != "netcup_ccp" ||
 		config.Domain != "" || len(config.AllowedHostnames) != 0 || len(config.TrustedProxies) != 0 ||
-		config.AllowPrivateIPs || config.CleanupStaleRecord || config.StatusUserHeader != "" ||
+		config.AllowPrivateIPs || config.StatusUserHeader != "" ||
 		config.CertFile != "/ssl/fullchain.pem" || config.KeyFile != "/ssl/privkey.pem" {
 		t.Errorf("unexpected defaults: %+v", config)
 	}
@@ -104,25 +104,35 @@ func TestNumericValidation(t *testing.T) {
 func TestBooleansAndNormalisation(t *testing.T) {
 	captureLogs(t)
 	config, err := Load(testRegistry(), env(map[string]string{
-		"ALLOW_PRIVATE_IPS":    "TRUE",
-		"CLEANUP_STALE_RECORD": "1",
-		"DOMAIN":               "Example.com.",
-		"ALLOWED_HOSTNAMES":    "home.example.com, *.dyn.example.com",
-		"TRUSTED_PROXIES":      "10.0.0.0/8,fd00::/8",
-		"DNS_PROVIDER":         "Route53",
+		"ALLOW_PRIVATE_IPS": "TRUE",
+		"DOMAIN":            "Example.com.",
+		"ALLOWED_HOSTNAMES": "home.example.com, *.dyn.example.com",
+		"TRUSTED_PROXIES":   "10.0.0.0/8,fd00::/8",
+		"DNS_PROVIDER":      "Route53",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !config.AllowPrivateIPs || !config.CleanupStaleRecord || config.Domain != "example.com" ||
+	if !config.AllowPrivateIPs || config.Domain != "example.com" ||
 		len(config.AllowedHostnames) != 2 || len(config.TrustedProxies) != 2 || config.Provider != "aws_route53" {
 		t.Errorf("unexpected config: %+v", config)
 	}
 }
 
+// The removed setting CLEANUP_STALE_RECORD is ignored like any unknown
+// variable, even with a value that used to be rejected.
+func TestRemovedCleanupSettingIgnored(t *testing.T) {
+	captureLogs(t)
+	for _, value := range []string{"true", "yes"} {
+		if _, err := Load(testRegistry(), env(map[string]string{"CLEANUP_STALE_RECORD": value})); err != nil {
+			t.Errorf("CLEANUP_STALE_RECORD=%s: %v", value, err)
+		}
+	}
+}
+
 func TestBooleanValues(t *testing.T) {
 	captureLogs(t)
-	for _, name := range []string{"ALLOW_PRIVATE_IPS", "CLEANUP_STALE_RECORD", "SSL"} {
+	for _, name := range []string{"ALLOW_PRIVATE_IPS", "SSL"} {
 		for _, value := range []string{"", "False", "0"} {
 			if _, err := Load(testRegistry(), env(map[string]string{name: value})); err != nil {
 				t.Errorf("%s=%q: %v", name, value, err)

@@ -265,13 +265,12 @@ func runServer(e env, args []string) error {
 		StatusUserHeader: cfg.StatusUserHeader,
 		Version:          version,
 		Service: &update.Service{
-			Provider:           p,
-			Domain:             cfg.Domain,
-			TTL:                cfg.TTL,
-			Allowlist:          cfg.AllowedHostnames,
-			AllowPrivateIPs:    cfg.AllowPrivateIPs,
-			CleanupStaleRecord: cfg.CleanupStaleRecord,
-			Status:             status.New(nil),
+			Provider:        p,
+			Domain:          cfg.Domain,
+			TTL:             cfg.TTL,
+			Allowlist:       cfg.AllowedHostnames,
+			AllowPrivateIPs: cfg.AllowPrivateIPs,
+			Status:          status.New(nil),
 		},
 	})
 }
