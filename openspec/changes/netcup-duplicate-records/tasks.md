@@ -6,7 +6,7 @@
 
 ## 2. netcup duplicates
 
-- [ ] 2.1 Restore the `deleterecord` flag on `dnsRecord`; make `Upsert` collect all records of the name and type, replace the first and delete the others in one `updateDnsRecords` call, and report "unchanged" only for exactly one record with the requested destination. Teach the fake API to delete. Add tests for both duplicate scenarios. Verify they fail against the old `find`.
+- [x] 2.1 Restore the `deleterecord` flag on `dnsRecord`; make `Upsert` collect all records of the name and type, replace the first and delete the others in one `updateDnsRecords` call, and report "unchanged" only for exactly one record with the requested destination. Teach the fake API to delete. Add tests for both duplicate scenarios. Verify they fail against the old `find`.
 
 ## 3. Documentation
 

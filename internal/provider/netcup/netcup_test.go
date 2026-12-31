@@ -248,6 +248,57 @@ func TestUpsertUnchangedSendsNothing(t *testing.T) {
 	}
 }
 
+func TestUpsertRemovesDuplicates(t *testing.T) {
+	tests := []struct {
+		name, duplicate, value string
+		want                   []dnsRecord
+	}{
+		{"new address", "198.51.0.11", "198.51.0.20", []dnsRecord{
+			{ID: "102", Hostname: "home", Type: "A", Destination: "198.51.0.20"},
+			{ID: "103", Hostname: "home", Type: "A", Destination: "198.51.0.11", Delete: true},
+		}},
+		{"current address", "198.51.0.10", "198.51.0.10", []dnsRecord{
+			{ID: "102", Hostname: "home", Type: "A", Destination: "198.51.0.10"},
+			{ID: "103", Hostname: "home", Type: "A", Destination: "198.51.0.10", Delete: true},
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			api := newFakeAPI(t,
+				dnsRecord{Hostname: "home", Type: "AAAA", Destination: "2a01:4f8::10"},
+				dnsRecord{Hostname: "home", Type: "A", Destination: "198.51.0.10"},
+				dnsRecord{Hostname: "HOME", Type: "a", Destination: test.duplicate},
+				dnsRecord{Hostname: "office", Type: "A", Destination: "198.51.0.10"},
+			)
+			changed, err := api.client().Upsert(ctx, "example.com", provider.Record{Name: "home.example.com", Type: "A", Value: test.value})
+			if err != nil || !changed {
+				t.Fatalf("Upsert = %v, %v; want changed", changed, err)
+			}
+			if api.count("updateDnsRecords") != 1 {
+				t.Fatalf("%d updateDnsRecords calls, want 1", api.count("updateDnsRecords"))
+			}
+			sent := api.lastUpdate(t).Records
+			if len(sent) != len(test.want) {
+				t.Fatalf("sent %+v, want %+v", sent, test.want)
+			}
+			for i := range sent {
+				// The duplicate is sent back as listed, so its name keeps the API's spelling.
+				sent[i].Hostname = strings.ToLower(sent[i].Hostname)
+				sent[i].Type = strings.ToUpper(sent[i].Type)
+				if sent[i] != test.want[i] {
+					t.Fatalf("sent %+v, want %+v", sent, test.want)
+				}
+			}
+
+			// The next update finds a single record and sends nothing.
+			changed, err = api.client().Upsert(ctx, "example.com", provider.Record{Name: "home.example.com", Type: "A", Value: test.value})
+			if err != nil || changed || api.count("updateDnsRecords") != 1 {
+				t.Fatalf("second Upsert = %v, %v with %d updates; want unchanged", changed, err, api.count("updateDnsRecords"))
+			}
+		})
+	}
+}
+
 func TestUpsertIgnoresTTL(t *testing.T) {
 	api := newFakeAPI(t)
 	api.client().Upsert(ctx, "example.com", provider.Record{Name: "home.example.com", Type: "A", Value: "198.51.0.10", TTL: 60})
