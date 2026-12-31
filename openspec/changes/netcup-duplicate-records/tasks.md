@@ -10,7 +10,7 @@
 
 ## 3. Documentation
 
-- [ ] 3.1 Add a Fixed entry to `CHANGELOG.md` (duplicate netcup records converge; concurrent updates of one hostname no longer create duplicates). Mention in `docs/how-it-works.md` (or the closest page) that updates of one hostname are processed one at a time and duplicates of the updated type are removed.
+- [x] 3.1 Add a Fixed entry to `CHANGELOG.md` (duplicate netcup records converge; concurrent updates of one hostname no longer create duplicates). Mention in `docs/how-it-works.md` (or the closest page) that updates of one hostname are processed one at a time and duplicates of the updated type are removed.
 
 ## 4. Verification
 

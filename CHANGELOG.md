@@ -10,10 +10,11 @@ version may contain breaking changes.
 ### Removed
 
 - **Breaking:** the setting `CLEANUP_STALE_RECORD` and the add-on option
-  `cleanup_stale_record` are gone, and HomeDDNS no longer deletes records. An
-  update of one address family deleted the other family's record, so a router
-  that sends IPv4 and IPv6 in separate requests, or two updaters for the two
-  families, deleted each other's records. A leftover setting is ignored. If
+  `cleanup_stale_record` are gone, and HomeDDNS no longer deletes the record
+  of the other address family. An update of one address family deleted the
+  other family's record, so a router that sends IPv4 and IPv6 in separate
+  requests, or two updaters for the two families, deleted each other's
+  records. A leftover setting is ignored. If
   your connection lost an address family for good, delete its old record by
   hand at your DNS provider.
 
@@ -25,6 +26,12 @@ version may contain breaking changes.
   the broken value and could update the wrong address, for example the
   client's own. If your router now gets `911`, check that it URL-encodes all
   parameters.
+- At netcup, a hostname with several A (or AAAA) records kept the old address
+  in all but the first one forever. An update now keeps one record with the new
+  address and removes the others. Cloudflare and Route53 already did this.
+- Two updates of the same hostname at the same time, for example a router
+  retrying while its first request was still running, could create two records
+  at netcup or Cloudflare. Updates of one hostname now run one after another.
 
 ## [0.9.1] - 2026-12-27
 
