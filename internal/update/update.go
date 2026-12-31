@@ -75,6 +75,8 @@ type Service struct {
 	Timeout time.Duration
 	// Status, if set, records every update that reaches the provider.
 	Status *status.Store
+
+	locks hostLocks
 }
 
 // Apply runs one update: hostname, allowlist, zone, addresses, records.
@@ -119,6 +121,17 @@ func (s *Service) Apply(ctx context.Context, in Input) Result {
 	for i, addr := range addresses {
 		outcomes[i] = status.RecordOutcome{Type: RecordType(addr), Addr: addr, Result: status.NotAttempted}
 	}
+
+	// Another update of the same hostname would read the records before
+	// this one writes them and create duplicates.
+	release, err := s.locks.acquire(ctx, name)
+	if err != nil {
+		slog.Error("update failed", "hostname", name, "error", "waiting for another update of the hostname: "+err.Error())
+		s.recordFailure(name, status.FailureInfo{Reason: provider.Classify(err), Records: outcomes}, nil)
+		return Result{Status: Failure, Addresses: addresses}
+	}
+	defer release()
+
 	for i, addr := range addresses {
 		record := provider.Record{Name: name, Type: RecordType(addr), Value: addr.String(), TTL: s.TTL}
 		recordChanged, err := s.Provider.Upsert(ctx, zone, record)
