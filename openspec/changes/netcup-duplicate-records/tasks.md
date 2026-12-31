@@ -14,4 +14,4 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run `mise run fmt:check`, `mise run test`, `mise run test:race`, `mise exec -- go vet ./...`, `mise exec -- go vet -tags live ./...` and `openspec validate netcup-duplicate-records --strict`. Verify all pass.
+- [x] 4.1 Run `mise run fmt:check`, `mise run test`, `mise run test:race`, `mise exec -- go vet ./...`, `mise exec -- go vet -tags live ./...` and `openspec validate netcup-duplicate-records --strict`. Verify all pass.
