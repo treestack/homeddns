@@ -140,9 +140,17 @@ func (api *fakeAPI) handle(w http.ResponseWriter, r *http.Request) {
 func (api *fakeAPI) apply(change dnsRecord) {
 	for i, existing := range api.records {
 		if change.ID != "" && existing.ID == change.ID {
-			api.records[i] = change
+			if change.Delete {
+				api.records = append(api.records[:i], api.records[i+1:]...)
+			} else {
+				api.records[i] = change
+			}
 			return
 		}
+	}
+	if change.Delete {
+		api.t.Errorf("delete of unknown record %+v", change)
+		return
 	}
 	api.nextID++
 	change.ID = strconv.Itoa(api.nextID)

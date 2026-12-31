@@ -93,6 +93,7 @@ type dnsRecord struct {
 	Priority    string `json:"priority,omitempty"`
 	Destination string `json:"destination"`
 	State       string `json:"state,omitempty"`
+	Delete      bool   `json:"deleterecord,omitempty"`
 }
 
 type dnsRecordSet struct {
@@ -238,25 +239,27 @@ func (c *Client) records(ctx context.Context, zone string) ([]dnsRecord, error) 
 	return set.Records, nil
 }
 
-// find returns the first record with the name and type, compared
-// case-insensitively.
-func find(records []dnsRecord, relative, recordType string) (dnsRecord, bool) {
+// matching returns the records with the name and type, compared
+// case-insensitively, in the order the API listed them.
+func matching(records []dnsRecord, relative, recordType string) []dnsRecord {
+	var found []dnsRecord
 	for _, r := range records {
 		if strings.EqualFold(r.Hostname, relative) && strings.EqualFold(r.Type, recordType) {
-			return r, true
+			found = append(found, r)
 		}
 	}
-	return dnsRecord{}, false
+	return found
 }
 
-func (c *Client) write(ctx context.Context, zone string, change dnsRecord) error {
+func (c *Client) write(ctx context.Context, zone string, changes []dnsRecord) error {
 	return c.sessionCall(ctx, "updateDnsRecords", map[string]any{
 		"domainname":   zone,
-		"dnsrecordset": dnsRecordSet{Records: []dnsRecord{change}},
+		"dnsrecordset": dnsRecordSet{Records: changes},
 	}, nil)
 }
 
-// Upsert implements provider.Provider. Only the changed record is sent;
+// Upsert implements provider.Provider. Only the changed record is sent,
+// together with deletes for further records of the same name and type;
 // the requested TTL is ignored because netcup sets TTLs per zone.
 func (c *Client) Upsert(ctx context.Context, zone string, record provider.Record) (bool, error) {
 	all, err := c.records(ctx, zone)
@@ -264,14 +267,23 @@ func (c *Client) Upsert(ctx context.Context, zone string, record provider.Record
 		return false, err
 	}
 	relative := hostname.Relative(record.Name, zone)
-	change := dnsRecord{Hostname: relative, Type: record.Type, Destination: record.Value}
-	if existing, ok := find(all, relative, record.Type); ok {
-		if existing.Destination == record.Value {
-			return false, nil
-		}
-		change.ID = existing.ID
+	existing := matching(all, relative, record.Type)
+	if len(existing) == 1 && existing[0].Destination == record.Value {
+		return false, nil
 	}
-	if err := c.write(ctx, zone, change); err != nil {
+	changes := []dnsRecord{{Hostname: relative, Type: record.Type, Destination: record.Value}}
+	for i, r := range existing {
+		if i == 0 {
+			changes[0].ID = r.ID
+			continue
+		}
+		r.Delete = true
+		changes = append(changes, r)
+	}
+	if len(existing) > 1 {
+		slog.Info("removing duplicate netcup records", "hostname", record.Name, "type", record.Type, "duplicates", len(existing)-1)
+	}
+	if err := c.write(ctx, zone, changes); err != nil {
 		return false, err
 	}
 	return true, nil

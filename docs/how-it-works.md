@@ -96,6 +96,17 @@ For every address, the record of its family is created or replaced with
 `DNS_TTL`. A dual-stack request sets both records. If a record already has the
 requested value, nothing is sent to the provider and the answer is `nochg`.
 
+Afterwards the hostname has exactly one record of each family it updated. If
+the zone holds several A (or AAAA) records for the hostname, for example from
+earlier manual edits, the update keeps one with the new address and removes the
+others, and the answer is `good`.
+
+Updates of the same hostname are processed one after another, so a router that
+retries while its first request is still running cannot create a second
+record. A request that has to wait counts the waiting against its 30-second
+limit and is answered with `911` if the limit runs out. Updates of different
+hostnames do not wait for each other.
+
 If one record of a dual-stack request is changed and the other fails, the
 answer is `911` so the router retries. The changed record is not rolled back;
 the log names both records, and the status page shows the changed record's
@@ -104,7 +115,7 @@ new address and which record failed.
 ## Records of the other address family
 
 An update only creates or replaces the records of the address families it
-carries. HomeDDNS never deletes records: a request with only an IPv4 address
-leaves the AAAA record as it is, and the other way round. If your connection
+carries. HomeDDNS never deletes another family's record: a request with only an
+IPv4 address leaves the AAAA record as it is, and the other way round. If your connection
 loses an address family for good, delete its old record by hand at your DNS
 provider.
