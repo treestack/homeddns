@@ -13,6 +13,9 @@ curl -u dyndns:password "https://dyndns.example.com/nic/update?hostname=home.exa
 - Private, CGNAT, link-local, loopback, multicast and documentation
   addresses are rejected unless `ALLOW_PRIVATE_IPS=true`; see
   [How it works](how-it-works.md#addresses) for the rules.
+- Each of `hostname`, `myip` and `myipv6` may appear only once, and all
+  parameters must be URL-encoded; otherwise the answer is `911` and no
+  record changes. An empty value such as `myip=` counts as absent.
 - Wildcards work: `hostname=*.example.com`, if `ALLOWED_HOSTNAMES` allows them.
 - Only `GET` is accepted on the update endpoints; other methods get `405`.
 - `/nic/update/` with a trailing slash works like `/nic/update`, for routers that send it.
@@ -358,7 +361,7 @@ namespace Prometheus runs in.
 | `nochg <addresses>` | 200 | records already had these addresses |
 | `notfqdn` | 200 | hostname missing or invalid |
 | `nohost` | 403 | hostname not in `ALLOWED_HOSTNAMES` |
-| `911` | 200 | invalid or non-public address, or DNS provider error (then with addresses); `/status` shows the reason |
+| `911` | 200 | malformed or repeated parameters, invalid or non-public address, or DNS provider error (then with addresses); `/status` shows the reason |
 | — | 401 | missing or wrong credentials |
 | — | 429 | 10 failed logins from this client (IPv6: its /64) within 15 minutes; `Retry-After: 900` |
 | — | 405 | method other than GET |

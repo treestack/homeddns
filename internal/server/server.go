@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"time"
 
 	"github.com/treestack/homeddns/internal/auth"
@@ -94,7 +95,14 @@ func updateHandler(service *update.Service, counters *metrics.Counters, resolver
 			http.Error(w, "405 Method Not Allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		query := r.URL.Query()
+		query, err := updateParameters(r.URL.RawQuery)
+		if err != nil {
+			// Neither the query nor its values are logged: they may hold secrets.
+			slog.Warn("malformed update request", "reason", err.Error())
+			counters.Update(string(update.Failure))
+			writeResult(w, update.Result{Status: update.Failure})
+			return
+		}
 		in := update.Input{Hostname: query.Get("hostname"), MyIP: query.Get("myip"), MyIPv6: query.Get("myipv6")}
 		in.Client, in.ClientErr = resolver.Resolve(r)
 
@@ -102,6 +110,22 @@ func updateHandler(service *update.Service, counters *metrics.Counters, resolver
 		counters.Update(string(result.Status))
 		writeResult(w, result)
 	})
+}
+
+// updateParameters decodes the query of an update request. Unlike
+// URL.Query it fails on undecodable pairs instead of dropping them, and on
+// a repeated hostname, myip or myipv6, so a broken request never updates.
+func updateParameters(rawQuery string) (url.Values, error) {
+	query, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return nil, errors.New("query cannot be decoded")
+	}
+	for _, key := range []string{"hostname", "myip", "myipv6"} {
+		if len(query[key]) > 1 {
+			return nil, fmt.Errorf("parameter %s is repeated", key)
+		}
+	}
+	return query, nil
 }
 
 func writeResult(w http.ResponseWriter, result update.Result) {

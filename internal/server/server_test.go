@@ -136,6 +136,52 @@ func TestEndpoints(t *testing.T) {
 	}
 }
 
+func TestMalformedUpdateParameters(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+	}{
+		{"undecodable address", "hostname=home.example.com&myip=%zz"},
+		{"undecodable second address", "hostname=home.example.com&myip=198.51.0.10&myipv6=%zz"},
+		{"undecodable other parameter", "hostname=home.example.com&myip=198.51.0.10&system=%zz"},
+		{"semicolon separator", "hostname=home.example.com;myip=198.51.0.10"},
+		{"repeated address", "hostname=home.example.com&myip=198.51.0.10&myip=198.51.0.20"},
+		{"repeated identical address", "hostname=home.example.com&myip=198.51.0.10&myip=198.51.0.10"},
+		{"repeated ipv6 address", "hostname=home.example.com&myipv6=2a01:4f8::10&myipv6=2a01:4f8::20"},
+		{"repeated hostname", "hostname=home.example.com&hostname=home.example.com&myip=198.51.0.10"},
+		{"malformed query with invalid hostname", "hostname=invalid&myip=%zz"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			config, fake := metricsConfig(t)
+			handler := Handler(config)
+			got := call(handler, "GET", "/nic/update?"+test.query, "198.51.0.99:4711", true)
+			if got.code != 200 || got.body != "911\n" {
+				t.Fatalf("response = %d %q, want 200 \"911\\n\"", got.code, got.body)
+			}
+			if calls := fake.Calls(); len(calls) > 0 {
+				t.Fatalf("provider called: %v", calls)
+			}
+			if entries := config.Service.Status.Entries(); len(entries) > 0 {
+				t.Fatalf("status history = %+v, want empty", entries)
+			}
+			metrics := call(handler, "GET", "/metrics", "198.51.0.99:4711", true).body
+			if !strings.Contains(metrics, `homeddns_updates_total{result="911"} 1`) {
+				t.Errorf("911 not counted:\n%s", metrics)
+			}
+		})
+	}
+}
+
+func TestEmptyAddressCountsAsAbsent(t *testing.T) {
+	quietLogs(t)
+	fake := providertest.NewFake()
+	got := call(Handler(testConfig(fake, "")), "GET", "/nic/update?hostname=home.example.com&myip=", "198.51.0.99:4711", true)
+	if got.body != "good 198.51.0.99\n" {
+		t.Fatalf("body = %q", got.body)
+	}
+}
+
 func TestProviderFailureResponse(t *testing.T) {
 	quietLogs(t)
 	fake := providertest.NewFake()

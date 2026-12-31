@@ -7,6 +7,15 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- An update request with a parameter that cannot be decoded (for example
+  `myip=%zz`), or with `hostname`, `myip` or `myipv6` given more than once,
+  is now answered with `911` and changes no record. Before, HomeDDNS ignored
+  the broken value and could update the wrong address, for example the
+  client's own. If your router now gets `911`, check that it URL-encodes all
+  parameters.
+
 ## [0.9.1] - 2026-12-27
 
 ### Fixed
