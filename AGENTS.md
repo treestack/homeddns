@@ -60,6 +60,14 @@ of them.
   must repeat the whole requirement with all its scenarios. Keep requirement
   text under 500 characters; split long requirements. Pure documentation
   and dependency bumps need no change.
+- **OpenSpec issue labels.** During triage, apply `needs-spec`
+  to issues that require an OpenSpec change. Before
+  implementation, validate the change with
+  `openspec validate <name> --strict`, link it from each
+  affected issue, then replace `needs-spec` with `spec-ready`.
+  One change may cover multiple issues. The labels are
+  mutually exclusive. Leave both off issues that require no
+  change. Missing labels never waive the spec-first rule.
 - **Pull requests only.** `main` is protected: work on a branch, open a pull
   request, and let CI pass. Agents never merge pull requests and never push
   tags; a maintainer does that.
