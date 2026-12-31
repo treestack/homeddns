@@ -20,4 +20,4 @@
 
 ## Workflow follow-up
 
-- Archive the change (delete `openspec/specs/stale-record-cleanup/`, update the Cloudflare spec's purpose) and open a pull request after the maintainer's OK.
+- Archive the change (retires `stale-record-cleanup`; update the Cloudflare spec's purpose by hand) and open a pull request after the maintainer's OK.
