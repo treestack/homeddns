@@ -7,6 +7,16 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** the setting `CLEANUP_STALE_RECORD` and the add-on option
+  `cleanup_stale_record` are gone, and HomeDDNS no longer deletes records. An
+  update of one address family deleted the other family's record, so a router
+  that sends IPv4 and IPv6 in separate requests, or two updaters for the two
+  families, deleted each other's records. A leftover setting is ignored. If
+  your connection lost an address family for good, delete its old record by
+  hand at your DNS provider.
+
 ### Fixed
 
 - An update request with a parameter that cannot be decoded (for example

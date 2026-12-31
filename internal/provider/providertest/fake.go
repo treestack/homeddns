@@ -52,20 +52,6 @@ func (f *Fake) hook() func(context.Context, string, provider.Record) error { ret
 // Name implements provider.Provider.
 func (f *Fake) Name() string { return "fake" }
 
-// Get implements provider.Provider.
-func (f *Fake) Get(ctx context.Context, _ string, name, recordType string) (provider.Record, error) {
-	if err := f.before(ctx, "get", provider.Record{Name: name, Type: recordType}); err != nil {
-		return provider.Record{}, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	record, ok := f.records[key(name, recordType)]
-	if !ok {
-		return provider.Record{}, provider.ErrNotFound
-	}
-	return record, nil
-}
-
 // Upsert implements provider.Provider.
 func (f *Fake) Upsert(ctx context.Context, _ string, record provider.Record) (bool, error) {
 	if err := f.before(ctx, "upsert", record); err != nil {
@@ -78,21 +64,6 @@ func (f *Fake) Upsert(ctx context.Context, _ string, record provider.Record) (bo
 	}
 	f.records[key(record.Name, record.Type)] = record
 	return true, nil
-}
-
-// Delete implements provider.Provider.
-func (f *Fake) Delete(ctx context.Context, _ string, record provider.Record) error {
-	if err := f.before(ctx, "delete", record); err != nil {
-		return err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	existing, ok := f.records[key(record.Name, record.Type)]
-	if !ok || existing.Value != record.Value {
-		return provider.ErrNotFound
-	}
-	delete(f.records, key(record.Name, record.Type))
-	return nil
 }
 
 // Close implements provider.Provider.

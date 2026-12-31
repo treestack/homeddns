@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the Cloudflare DNS provider: credentials, zone selection and how records are read, written and deleted through the Cloudflare API.
+Defines the Cloudflare DNS provider: credentials, zone selection and how records are written through the Cloudflare API.
 
 ## Requirements
 
@@ -73,17 +73,6 @@ An upsert that replaces existing records SHALL copy the proxy setting, comment a
 #### Scenario: Proxied record
 - **WHEN** the A record of `home.example.com` is proxied and is updated to a new address
 - **THEN** the new record is proxied with an automatic TTL
-
-### Requirement: Conditional delete
-A delete SHALL remove only the record of the name and type that holds the given value, and keep other records. If no record holds the value, nothing SHALL be changed and the result SHALL be "not found". If the record was replaced or removed between reading and deleting, nothing SHALL be changed and the delete SHALL fail.
-
-#### Scenario: One of several
-- **WHEN** `home.example.com` has A records `198.51.0.10` and `198.51.0.11` and `198.51.0.10` is deleted
-- **THEN** only the record `198.51.0.11` remains
-
-#### Scenario: Replaced during the delete
-- **WHEN** a delete of `198.51.0.10` reads the record, and another update replaces it with `198.51.0.30` before the delete is sent
-- **THEN** the record `198.51.0.30` remains and the delete fails
 
 ### Requirement: API errors
 Errors from the Cloudflare API SHALL be returned with the operation, the hostname and Cloudflare's error codes and messages, so they appear in the update's error log.

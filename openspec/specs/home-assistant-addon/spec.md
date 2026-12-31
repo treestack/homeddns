@@ -34,8 +34,8 @@ The options for the Basic Auth password, the netcup API key and password, the AW
 Every option SHALL have an English name and description in the add-on UI.
 
 #### Scenario: Unclear option
-- **WHEN** a user hovers over or expands `cleanup_stale_record`
-- **THEN** the UI explains that the other address family's record is deleted after an update
+- **WHEN** a user hovers over or expands `allow_private_ips`
+- **THEN** the UI explains that private, CGNAT and other non-public addresses are accepted
 
 ### Requirement: Network
 The add-on SHALL publish container port 8053 on host port 8053 by default; the host port SHALL be changeable in the add-on's network settings. It SHALL NOT provide an Ingress panel.

@@ -25,9 +25,6 @@ type fakeAPI struct {
 	listCalls int
 	changes   []types.Change
 	changeErr error
-	// beforeChange runs at the start of ChangeResourceRecordSets, without
-	// the lock, to simulate a concurrent change between read and write.
-	beforeChange func()
 }
 
 func newFakeAPI() *fakeAPI {
@@ -116,9 +113,6 @@ func (f *fakeAPI) ListResourceRecordSets(_ context.Context, in *route53.ListReso
 // ChangeResourceRecordSets applies a batch completely or not at all, like
 // Route53.
 func (f *fakeAPI) ChangeResourceRecordSets(_ context.Context, in *route53.ChangeResourceRecordSetsInput, _ ...func(*route53.Options)) (*route53.ChangeResourceRecordSetsOutput, error) {
-	if f.beforeChange != nil {
-		f.beforeChange()
-	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.changeErr != nil {

@@ -278,25 +278,6 @@ func sameAddress(a, b string) bool {
 	return strings.EqualFold(a, b)
 }
 
-// Get implements provider.Provider. It returns the first matching record;
-// a proxied record reports TTL 0 (automatic).
-func (c *Client) Get(ctx context.Context, _ string, name, recordType string) (provider.Record, error) {
-	name, recordType = normalizeName(name), strings.ToUpper(recordType)
-	_, records, err := c.lookup(ctx, name, recordType)
-	if err != nil {
-		return provider.Record{}, err
-	}
-	if len(records) == 0 {
-		return provider.Record{}, provider.ErrNotFound
-	}
-	r := records[0]
-	ttl := r.TTL
-	if r.Proxied || ttl == autoTTL {
-		ttl = 0
-	}
-	return provider.Record{Name: name, Type: recordType, Value: r.Content, TTL: ttl}, nil
-}
-
 // Upsert implements provider.Provider. Unless the only record already has
 // the value, all records of the name and type are replaced by one new
 // record in a single batch, keeping the proxy setting, comment and tags of
@@ -331,24 +312,4 @@ func (c *Client) Upsert(ctx context.Context, _ string, record provider.Record) (
 		return false, fmt.Errorf("cloudflare upsert %s %s: %w", recordType, name, err)
 	}
 	return true, nil
-}
-
-// Delete implements provider.Provider. It deletes only the record holding
-// record.Value, by its ID: if that record was replaced in the meantime, the
-// batch fails and nothing changes.
-func (c *Client) Delete(ctx context.Context, _ string, record provider.Record) error {
-	name, recordType := normalizeName(record.Name), strings.ToUpper(record.Type)
-	zoneID, records, err := c.lookup(ctx, name, recordType)
-	if err != nil {
-		return err
-	}
-	for _, r := range records {
-		if sameAddress(r.Content, record.Value) {
-			if err := c.applyBatch(ctx, zoneID, batch{Deletes: []recordID{{r.ID}}}); err != nil {
-				return fmt.Errorf("cloudflare delete %s %s %s: %w", recordType, name, record.Value, err)
-			}
-			return nil
-		}
-	}
-	return provider.ErrNotFound
 }

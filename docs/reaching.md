@@ -20,10 +20,10 @@ way; always use HTTPS there.
 
 If your connection has no public IPv4 address, update only the AAAA record.
 Send `myipv6` and leave `myip` empty or away; empty values are ignored.
-CGNAT addresses (`100.64.0.0/10`) are rejected like private ones. With
-`CLEANUP_STALE_RECORD=true`, an update of only one address family deletes the
-record of the other one, so an old A record does not keep pointing to an
-address you no longer have.
+CGNAT addresses (`100.64.0.0/10`) are rejected like private ones. HomeDDNS
+does not delete the A record: if one is left from before, delete it by hand at
+your DNS provider, so it does not keep pointing to an address you no longer
+have.
 
 ### When the router can't send its IPv6 address
 

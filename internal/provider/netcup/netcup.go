@@ -92,7 +92,6 @@ type dnsRecord struct {
 	Type        string `json:"type"`
 	Priority    string `json:"priority,omitempty"`
 	Destination string `json:"destination"`
-	Delete      bool   `json:"deleterecord,omitempty"`
 	State       string `json:"state,omitempty"`
 }
 
@@ -240,11 +239,10 @@ func (c *Client) records(ctx context.Context, zone string) ([]dnsRecord, error) 
 }
 
 // find returns the first record with the name and type, compared
-// case-insensitively, and optionally the value.
-func find(records []dnsRecord, relative, recordType, value string) (dnsRecord, bool) {
+// case-insensitively.
+func find(records []dnsRecord, relative, recordType string) (dnsRecord, bool) {
 	for _, r := range records {
-		if strings.EqualFold(r.Hostname, relative) && strings.EqualFold(r.Type, recordType) &&
-			(value == "" || r.Destination == value) {
+		if strings.EqualFold(r.Hostname, relative) && strings.EqualFold(r.Type, recordType) {
 			return r, true
 		}
 	}
@@ -258,20 +256,6 @@ func (c *Client) write(ctx context.Context, zone string, change dnsRecord) error
 	}, nil)
 }
 
-// Get implements provider.Provider. netcup manages TTLs per zone, so the
-// returned record has no TTL.
-func (c *Client) Get(ctx context.Context, zone, name, recordType string) (provider.Record, error) {
-	all, err := c.records(ctx, zone)
-	if err != nil {
-		return provider.Record{}, err
-	}
-	found, ok := find(all, hostname.Relative(name, zone), recordType, "")
-	if !ok {
-		return provider.Record{}, provider.ErrNotFound
-	}
-	return provider.Record{Name: name, Type: strings.ToUpper(found.Type), Value: found.Destination}, nil
-}
-
 // Upsert implements provider.Provider. Only the changed record is sent;
 // the requested TTL is ignored because netcup sets TTLs per zone.
 func (c *Client) Upsert(ctx context.Context, zone string, record provider.Record) (bool, error) {
@@ -281,7 +265,7 @@ func (c *Client) Upsert(ctx context.Context, zone string, record provider.Record
 	}
 	relative := hostname.Relative(record.Name, zone)
 	change := dnsRecord{Hostname: relative, Type: record.Type, Destination: record.Value}
-	if existing, ok := find(all, relative, record.Type, ""); ok {
+	if existing, ok := find(all, relative, record.Type); ok {
 		if existing.Destination == record.Value {
 			return false, nil
 		}
@@ -291,20 +275,6 @@ func (c *Client) Upsert(ctx context.Context, zone string, record provider.Record
 		return false, err
 	}
 	return true, nil
-}
-
-// Delete implements provider.Provider.
-func (c *Client) Delete(ctx context.Context, zone string, record provider.Record) error {
-	all, err := c.records(ctx, zone)
-	if err != nil {
-		return err
-	}
-	existing, ok := find(all, hostname.Relative(record.Name, zone), record.Type, record.Value)
-	if !ok {
-		return provider.ErrNotFound
-	}
-	existing.Delete = true
-	return c.write(ctx, zone, existing)
 }
 
 // Close implements provider.Provider by ending the session, if any.

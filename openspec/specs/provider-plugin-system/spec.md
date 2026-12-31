@@ -6,17 +6,6 @@ Defines how DNS providers plug into HomeDDNS: the operations every provider offe
 
 ## Requirements
 
-### Requirement: Provider contract
-Every provider SHALL offer: a stable name; reading one record by zone, fully qualified name and type; creating or replacing one record; deleting one record conditionally; and releasing its resources. Reading a record that does not exist SHALL produce a distinct "not found" result.
-
-#### Scenario: Reading a missing record
-- **WHEN** the core reads an A record for `home.example.com` that does not exist at the DNS service
-- **THEN** the provider reports "not found" and not a generic error
-
-#### Scenario: Reading an existing record
-- **WHEN** the core reads an existing AAAA record for `home.example.com`
-- **THEN** the provider returns its name, type and value
-
 ### Requirement: Upsert reports whether anything changed
 Creating or replacing a record SHALL report whether the DNS service was changed. If the record already has the requested value, the provider SHALL NOT send a write to the DNS service and SHALL report "unchanged".
 
@@ -31,17 +20,6 @@ Creating or replacing a record SHALL report whether the DNS service was changed.
 #### Scenario: Record does not exist yet
 - **WHEN** no A record exists for `home.example.com` and the core upserts `198.51.0.20`
 - **THEN** the record is created and the result is "changed"
-
-### Requirement: Conditional delete
-Deleting a record SHALL only remove it if it still holds the value given by the caller. Otherwise the provider SHALL report "not found" and change nothing.
-
-#### Scenario: Value still matches
-- **WHEN** the core deletes the A record `home.example.com` with value `198.51.0.10` and the record holds that value
-- **THEN** the record is removed
-
-#### Scenario: Value changed in the meantime
-- **WHEN** the core deletes the A record `home.example.com` with value `198.51.0.10` but the record now holds `198.51.0.20`
-- **THEN** nothing is removed and the result is "not found"
 
 ### Requirement: Zone hint
 The core SHALL pass the zone it determined for a hostname with every record operation. A provider MAY ignore it when it discovers zones by itself.
@@ -111,3 +89,10 @@ A provider SHALL mark a failure it recognises with one of the reasons `credentia
 #### Scenario: Unrecognised failure
 - **WHEN** a provider fails with an error it did not mark and that is neither a timeout nor a connection failure
 - **THEN** the recorded reason is `provider_error`
+
+### Requirement: Provider operations
+Every provider SHALL offer: a stable name; creating or replacing one record by zone, fully qualified name and type; and releasing its resources. Creating or replacing a record SHALL leave every record of another name or type unchanged.
+
+#### Scenario: Other family untouched
+- **WHEN** the A record for `home.example.com` is `198.51.0.10` and the core upserts the AAAA record `2a01:4f8::10`
+- **THEN** the A record still holds `198.51.0.10`

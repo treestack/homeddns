@@ -146,6 +146,9 @@ func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 	return bestID, nil
 }
 
+// errNotFound reports that no record set with the name and type exists.
+var errNotFound = errors.New("record not found")
+
 // errNotSimple reports record sets this provider must not touch.
 var errNotSimple = errors.New("record set is an alias or uses a routing policy, which HomeDDNS does not manage")
 
@@ -161,11 +164,11 @@ func (c *Client) find(ctx context.Context, zoneID, name, recordType string) (*ty
 		return nil, err
 	}
 	if len(out.ResourceRecordSets) == 0 {
-		return nil, provider.ErrNotFound
+		return nil, errNotFound
 	}
 	set := out.ResourceRecordSets[0]
 	if normalizeName(aws.ToString(set.Name)) != normalizeName(name) || !strings.EqualFold(string(set.Type), recordType) {
-		return nil, provider.ErrNotFound
+		return nil, errNotFound
 	}
 	if set.AliasTarget != nil || set.SetIdentifier != nil {
 		return nil, errNotSimple
@@ -199,23 +202,6 @@ func recordSet(name, recordType string, ttl int64, vals ...string) *types.Resour
 	return set
 }
 
-// Get implements provider.Provider. It returns the first value of the set.
-func (c *Client) Get(ctx context.Context, _ string, name, recordType string) (provider.Record, error) {
-	zoneID, err := c.zoneFor(ctx, name)
-	if err != nil {
-		return provider.Record{}, err
-	}
-	set, err := c.find(ctx, zoneID, name, recordType)
-	if err != nil {
-		return provider.Record{}, wrap("read", name, recordType, err)
-	}
-	record := provider.Record{Name: name, Type: string(set.Type), TTL: int(aws.ToInt64(set.TTL))}
-	if vals := values(set); len(vals) > 0 {
-		record.Value = vals[0]
-	}
-	return record, nil
-}
-
 // Upsert implements provider.Provider. The set ends up with exactly the
 // requested value and TTL; nothing is sent if it already has them.
 func (c *Client) Upsert(ctx context.Context, _ string, record provider.Record) (bool, error) {
@@ -233,7 +219,7 @@ func (c *Client) Upsert(ctx context.Context, _ string, record provider.Record) (
 		if vals := values(existing); len(vals) == 1 && vals[0] == record.Value && aws.ToInt64(existing.TTL) == ttl {
 			return false, nil
 		}
-	case !errors.Is(err, provider.ErrNotFound):
+	case !errors.Is(err, errNotFound):
 		return false, wrap("read", record.Name, record.Type, err)
 	}
 	if err := c.change(ctx, zoneID, types.Change{
@@ -245,51 +231,9 @@ func (c *Client) Upsert(ctx context.Context, _ string, record provider.Record) (
 	return true, nil
 }
 
-// Delete implements provider.Provider. A set holding only record.Value is
-// deleted; from a multi-value set only that value is removed.
-func (c *Client) Delete(ctx context.Context, _ string, record provider.Record) error {
-	zoneID, err := c.zoneFor(ctx, record.Name)
-	if err != nil {
-		return err
-	}
-	existing, err := c.find(ctx, zoneID, record.Name, record.Type)
-	if err != nil {
-		return wrap("read", record.Name, record.Type, err)
-	}
-	vals := values(existing)
-	var remaining []string
-	for _, v := range vals {
-		if v != record.Value {
-			remaining = append(remaining, v)
-		}
-	}
-	switch {
-	case len(remaining) == len(vals):
-		return provider.ErrNotFound
-	case len(remaining) == 0:
-		// Route53 deletes a set only if the request matches it exactly, so
-		// a set changed since it was read is left alone.
-		err = c.change(ctx, zoneID, types.Change{Action: types.ChangeActionDelete, ResourceRecordSet: existing})
-	default:
-		// Delete the set as read and create it with the remaining values in
-		// one batch: if the set changed in the meantime, the DELETE fails
-		// and the whole batch is rejected, so nothing newer is overwritten.
-		err = c.change(ctx, zoneID,
-			types.Change{Action: types.ChangeActionDelete, ResourceRecordSet: existing},
-			types.Change{
-				Action:            types.ChangeActionCreate,
-				ResourceRecordSet: recordSet(record.Name, record.Type, aws.ToInt64(existing.TTL), remaining...),
-			})
-	}
-	if err != nil {
-		return wrap("delete", record.Name, record.Type, err)
-	}
-	return nil
-}
-
-// wrap adds operation and hostname to API errors; ErrNotFound stays as is.
+// wrap adds operation and hostname to API errors; errNotFound stays as is.
 func wrap(op, name, recordType string, err error) error {
-	if errors.Is(err, provider.ErrNotFound) {
+	if errors.Is(err, errNotFound) {
 		return err
 	}
 	return classify(fmt.Errorf("route53 %s %s record of %s: %w", op, recordType, name, err))

@@ -26,20 +26,19 @@ const (
 
 // Config is the validated configuration.
 type Config struct {
-	Port               int
-	Username           string
-	Password           string
-	Provider           string // registered provider name
-	Domain             string // optional zone, lower case without trailing dot
-	TTL                int
-	AllowedHostnames   hostname.Allowlist
-	TrustedProxies     []netip.Prefix
-	StatusUserHeader   string // canonical header name, empty when unset
-	AllowPrivateIPs    bool
-	CleanupStaleRecord bool
-	TLS                bool
-	CertFile           string
-	KeyFile            string
+	Port             int
+	Username         string
+	Password         string
+	Provider         string // registered provider name
+	Domain           string // optional zone, lower case without trailing dot
+	TTL              int
+	AllowedHostnames hostname.Allowlist
+	TrustedProxies   []netip.Prefix
+	StatusUserHeader string // canonical header name, empty when unset
+	AllowPrivateIPs  bool
+	TLS              bool
+	CertFile         string
+	KeyFile          string
 
 	// Settings is the lookup providers read their own settings from.
 	Settings provider.Settings
@@ -95,9 +94,6 @@ func Load(registry *provider.Registry, getenv func(string) string) (*Config, err
 		return nil, err
 	}
 	if config.AllowPrivateIPs, err = boolSetting(settings, "ALLOW_PRIVATE_IPS"); err != nil {
-		return nil, err
-	}
-	if config.CleanupStaleRecord, err = boolSetting(settings, "CLEANUP_STALE_RECORD"); err != nil {
 		return nil, err
 	}
 
@@ -191,6 +187,5 @@ func (c *Config) logSummary() {
 		"trusted_proxies", fmt.Sprint(c.TrustedProxies),
 		"status_user_header", c.StatusUserHeader,
 		"allow_private_ips", c.AllowPrivateIPs,
-		"cleanup_stale_record", c.CleanupStaleRecord,
 		"certfile", c.CertFile, "keyfile", c.KeyFile)
 }

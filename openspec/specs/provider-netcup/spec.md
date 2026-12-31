@@ -79,13 +79,6 @@ An update SHALL send only the record being created or replaced, carrying the exi
 - **WHEN** the zone has 12 records and the A record for `home` changes
 - **THEN** the update request contains exactly one record, with the existing ID and the new destination
 
-### Requirement: Delete by flag
-A conditional delete SHALL send the matching record with the API's delete flag set, and only that record.
-
-#### Scenario: Delete stale record
-- **WHEN** the core deletes the A record `home` with value `198.51.0.10` and it holds that value
-- **THEN** one record with the delete flag set is sent
-
 ### Requirement: TTL not managed
 The provider SHALL ignore the requested TTL, because netcup sets TTLs per zone. Records read from netcup SHALL report no TTL.
 

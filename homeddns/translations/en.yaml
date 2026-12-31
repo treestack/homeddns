@@ -29,11 +29,6 @@ configuration:
   allow_private_ips:
     name: Allow private addresses
     description: Accept private, CGNAT and other non-public addresses.
-  cleanup_stale_record:
-    name: Delete the other address family
-    description: >-
-      After updating the A (IPv4) record, delete the AAAA (IPv6) record, and
-      the other way round. Useful when a router only reports one family.
   ssl:
     name: HTTPS
     description: Serve HTTPS with a certificate from /ssl.

@@ -28,7 +28,6 @@ password fields. Each option has a description in the add-on's UI.
 | `dns_ttl` | `60` | 30 to 86400 seconds |
 | `trusted_proxies` | | set it when a reverse proxy is in front |
 | `allow_private_ips` | off | accept non-public addresses |
-| `cleanup_stale_record` | off | see [stale record cleanup](how-it-works.md#stale-record-cleanup) |
 | `ssl`, `certfile`, `keyfile` | off, `fullchain.pem`, `privkey.pem` | see below |
 | `log_level` | `info` | `debug`, `info`, `warn`, `error` |
 | `log_format` | `auto` | `auto`, `pretty`, `text`, `json` |

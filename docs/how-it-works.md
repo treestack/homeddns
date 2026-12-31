@@ -101,16 +101,10 @@ answer is `911` so the router retries. The changed record is not rolled back;
 the log names both records, and the status page shows the changed record's
 new address and which record failed.
 
-## Stale record cleanup
+## Records of the other address family
 
-If your connection loses its IPv4 address, the old A record would keep
-pointing to it. With `CLEANUP_STALE_RECORD=true`, an update that succeeded for
-exactly one address family deletes the record of the other family for the same
-hostname, if there is one.
-
-- It never runs for dual-stack requests or when the update failed.
-- The record is read first and only deleted if it still has the value that was
-  read, so a concurrent change is never overwritten.
-- It never changes the answer: errors while cleaning up are logged as warnings,
-  and a deletion is logged at info level with the removed value.
-- It is off by default.
+An update only creates or replaces the records of the address families it
+carries. HomeDDNS never deletes records: a request with only an IPv4 address
+leaves the AAAA record as it is, and the other way round. If your connection
+loses an address family for good, delete its old record by hand at your DNS
+provider.

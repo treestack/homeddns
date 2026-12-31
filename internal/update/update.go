@@ -66,12 +66,11 @@ func (r Result) AddressList() string {
 
 // Service applies updates through a provider.
 type Service struct {
-	Provider           provider.Provider
-	Domain             string
-	TTL                int
-	Allowlist          hostname.Allowlist
-	AllowPrivateIPs    bool
-	CleanupStaleRecord bool
+	Provider        provider.Provider
+	Domain          string
+	TTL             int
+	Allowlist       hostname.Allowlist
+	AllowPrivateIPs bool
 	// Timeout limits the provider calls of one update; 0 means DefaultTimeout.
 	Timeout time.Duration
 	// Status, if set, records every update that reaches the provider.
@@ -150,10 +149,6 @@ func (s *Service) Apply(ctx context.Context, in Input) Result {
 		slog.Info("no change needed", "hostname", name, "addresses", result.AddressList())
 	}
 	s.record(name, result.Status, addresses)
-
-	if s.CleanupStaleRecord && len(addresses) == 1 {
-		s.cleanup(ctx, zone, name, otherType(RecordType(addresses[0])))
-	}
 	return result
 }
 
@@ -183,28 +178,6 @@ func (e *AddressError) Error() string { return e.text }
 
 func addressError(reason failure.Reason, format string, args ...any) *AddressError {
 	return &AddressError{Reason: reason, text: fmt.Sprintf(format, args...)}
-}
-
-// cleanup deletes the record of the other address family if it exists.
-// Failures are only logged.
-func (s *Service) cleanup(ctx context.Context, zone, name, staleType string) {
-	stale, err := s.Provider.Get(ctx, zone, name, staleType)
-	if errors.Is(err, provider.ErrNotFound) {
-		return
-	}
-	if err != nil {
-		slog.Warn("cannot check for stale record", "hostname", name, "type", staleType, "error", err.Error())
-		return
-	}
-	err = s.Provider.Delete(ctx, zone, stale)
-	switch {
-	case errors.Is(err, provider.ErrNotFound):
-		slog.Info("stale record changed meanwhile, not deleted", "hostname", name, "type", staleType)
-	case err != nil:
-		slog.Warn("cannot delete stale record", "hostname", name, "type", staleType, "error", err.Error())
-	default:
-		slog.Info("deleted stale record", "hostname", name, "type", staleType, "address", stale.Value)
-	}
 }
 
 // SelectAddresses returns the target addresses of an update, IPv4 first:
@@ -271,11 +244,4 @@ func RecordType(addr netip.Addr) string {
 		return "A"
 	}
 	return "AAAA"
-}
-
-func otherType(recordType string) string {
-	if recordType == "A" {
-		return "AAAA"
-	}
-	return "A"
 }
