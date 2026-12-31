@@ -7,7 +7,7 @@
   <a href="https://github.com/treestack/homeddns/releases/latest"><img src="https://img.shields.io/github/v/release/treestack/homeddns?sort=semver" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/treestack/homeddns" alt="License: MIT"></a>
   <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/treestack/homeddns" alt="Go version"></a>
-  <a href="https://homeddns.readthedocs.io/en/latest/installation/#home-assistant-add-on"><img src="https://img.shields.io/badge/Home%20Assistant-add--on-41BDF5?logo=homeassistant&amp;logoColor=white" alt="Home Assistant add-on"></a>
+  <a href="https://homeddns.readthedocs.io/en/latest/addon.html"><img src="https://img.shields.io/badge/Home%20Assistant-add--on-41BDF5?logo=homeassistant&amp;logoColor=white" alt="Home Assistant add-on"></a>
 </p>
 
 # HomeDDNS
