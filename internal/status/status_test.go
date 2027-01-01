@@ -214,6 +214,17 @@ func TestRecordReplacesOnlyItsOwnFamily(t *testing.T) {
 	}
 }
 
+func TestNoChangeKeepsOtherFamily(t *testing.T) {
+	s, _ := newStore()
+	s.Record("home.example.com", Good, []netip.Addr{v4old, v6old})
+	s.Record("home.example.com", NoChange, []netip.Addr{v6old})
+
+	e := only(t, s)
+	if len(e.Addresses) != 2 || e.Addresses[0] != v4old || e.Addresses[1] != v6old {
+		t.Errorf("addresses = %v, want [%v %v]", e.Addresses, v4old, v6old)
+	}
+}
+
 func TestRecordDualStackReplacesBothFamilies(t *testing.T) {
 	s, _ := newStore()
 	s.Record("home.example.com", Good, []netip.Addr{v4old, v6old})
