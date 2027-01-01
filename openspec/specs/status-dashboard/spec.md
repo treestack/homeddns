@@ -25,6 +25,10 @@ The server SHALL remember, per normalised hostname, the result of the last updat
 - **WHEN** `home.example.com` holds `198.51.0.10` and `2a01:4f8::1` and an update sends `198.51.0.20` only
 - **THEN** the history shows `198.51.0.20` and `2a01:4f8::1`, and not `198.51.0.10`
 
+#### Scenario: Other family kept on nochg
+- **WHEN** `home.example.com` holds `198.51.0.10` and `2a01:4f8::1` and an update sends `2a01:4f8::1` only and answers `nochg`
+- **THEN** the history still shows `198.51.0.10` and `2a01:4f8::1`
+
 ### Requirement: Failed updates in history
 A `911` SHALL update the status and the time of the last update. It SHALL keep the stored address of every record that was not changed, and store the new address of a record that was changed before another record failed, setting the last change time; otherwise the last change time SHALL be kept. A `911` for an unusable address SHALL be recorded once the hostname passed validation and `ALLOWED_HOSTNAMES`. `nohost` and `notfqdn` SHALL NOT be recorded.
 

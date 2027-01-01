@@ -20,3 +20,7 @@ The server SHALL remember, per normalised hostname, the result of the last updat
 #### Scenario: One family updated again
 - **WHEN** `home.example.com` holds `198.51.0.10` and `2a01:4f8::1` and an update sends `198.51.0.20` only
 - **THEN** the history shows `198.51.0.20` and `2a01:4f8::1`, and not `198.51.0.10`
+
+#### Scenario: Other family kept on nochg
+- **WHEN** `home.example.com` holds `198.51.0.10` and `2a01:4f8::1` and an update sends `2a01:4f8::1` only and answers `nochg`
+- **THEN** the history still shows `198.51.0.10` and `2a01:4f8::1`
