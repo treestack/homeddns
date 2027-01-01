@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -268,16 +267,6 @@ func (c *Client) applyBatch(ctx context.Context, zoneID string, b batch) error {
 	return err
 }
 
-// sameAddress compares two addresses regardless of their spelling.
-func sameAddress(a, b string) bool {
-	x, errX := netip.ParseAddr(a)
-	y, errY := netip.ParseAddr(b)
-	if errX == nil && errY == nil {
-		return x == y
-	}
-	return strings.EqualFold(a, b)
-}
-
 // Upsert implements provider.Provider. Unless the only record already has
 // the value, all records of the name and type are replaced by one new
 // record in a single batch, keeping the proxy setting, comment and tags of
@@ -292,7 +281,7 @@ func (c *Client) Upsert(ctx context.Context, _ string, record provider.Record) (
 	if err != nil {
 		return false, err
 	}
-	if len(records) == 1 && sameAddress(records[0].Content, record.Value) && (records[0].Proxied || records[0].TTL == ttl) {
+	if len(records) == 1 && provider.SameValue(records[0].Content, record.Value) && (records[0].Proxied || records[0].TTL == ttl) {
 		return false, nil
 	}
 

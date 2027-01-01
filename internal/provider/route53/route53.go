@@ -216,7 +216,7 @@ func (c *Client) Upsert(ctx context.Context, _ string, record provider.Record) (
 	existing, err := c.find(ctx, zoneID, record.Name, record.Type)
 	switch {
 	case err == nil:
-		if vals := values(existing); len(vals) == 1 && vals[0] == record.Value && aws.ToInt64(existing.TTL) == ttl {
+		if vals := values(existing); len(vals) == 1 && provider.SameValue(vals[0], record.Value) && aws.ToInt64(existing.TTL) == ttl {
 			return false, nil
 		}
 	case !errors.Is(err, errNotFound):

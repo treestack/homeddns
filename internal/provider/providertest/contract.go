@@ -37,4 +37,16 @@ func RunContract(t *testing.T, newProvider func(t *testing.T) provider.Provider)
 			}
 		}
 	})
+	t.Run("same address in another spelling is unchanged", func(t *testing.T) {
+		p := newProvider(t)
+		// A record written by hand, or returned by the DNS service, may
+		// spell the address differently than HomeDDNS does.
+		const expanded, compact = "2a01:4f8:0:0:0:0:0:10", "2a01:4f8::10"
+		if changed, err := p.Upsert(ctx, zone, provider.Record{Name: name, Type: "AAAA", Value: expanded, TTL: 60}); err != nil || !changed {
+			t.Fatalf("Upsert(AAAA %s) = %v, %v; want changed=true", expanded, changed, err)
+		}
+		if changed, err := p.Upsert(ctx, zone, provider.Record{Name: name, Type: "AAAA", Value: compact, TTL: 60}); err != nil || changed {
+			t.Fatalf("Upsert(AAAA %s) = %v, %v; want changed=false", compact, changed, err)
+		}
+	})
 }
