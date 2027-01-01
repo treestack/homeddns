@@ -47,7 +47,7 @@ Your domain needs a public hosted zone in Route53.
 
 | Setting | Description |
 |---|---|
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | the access key (both needed) |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | the access key; set both or neither, one alone stops the server |
 | `ROUTE53_ZONE_ID` | the hosted zone ID (`/hostedzone/` prefix allowed); recommended |
 | `AWS_SESSION_TOKEN` | only for temporary credentials |
 | `AWS_REGION` | not needed: Route53 is global, default `us-east-1` |
@@ -63,7 +63,9 @@ wins over `example.com`. This needs one more permission:
 The condition key `route53:ChangeResourceRecordSetsNormalizedRecordNames`
 can restrict the policy to certain names. Without static keys, credentials
 come from the standard AWS chain (`~/.aws`, IRSA/web identity, instance or
-container roles); on EKS, use IRSA and no keys are needed.
+container roles); on EKS, use IRSA and no keys are needed. Setting only one
+of the two keys is refused at startup: HomeDDNS would otherwise sign with
+whatever the chain offers instead of the key you meant to use.
 
 Records get `DNS_TTL`. An update replaces a multi-value record set with the
 single new address. Private zones are ignored; alias and routing-policy

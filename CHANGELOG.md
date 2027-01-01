@@ -7,6 +7,15 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** with AWS Route53, setting only one of `AWS_ACCESS_KEY_ID` and
+  `AWS_SECRET_ACCESS_KEY` (or their `_FILE` variants) now stops the server at
+  startup with an error naming the missing one. Before, HomeDDNS silently used
+  the standard AWS credential chain instead — the environment, `~/.aws`, an
+  instance or pod role — and signed its requests with credentials you did not
+  choose. Set both, or neither if you want the chain (IRSA, instance roles).
+
 ### Removed
 
 - **Breaking:** the setting `CLEANUP_STALE_RECORD` and the add-on option

@@ -41,13 +41,22 @@ func init() {
 }
 
 // loadConfig builds the AWS configuration: static keys and region from the
-// settings take precedence over the SDK's default chain.
+// settings take precedence over the SDK's default chain. Exactly one of
+// the two key settings is an error; without both, the chain is used.
 func loadConfig(ctx context.Context, settings provider.Settings) (aws.Config, error) {
 	var options []func(*config.LoadOptions) error
 	keyID, secret := settings("AWS_ACCESS_KEY_ID"), settings("AWS_SECRET_ACCESS_KEY")
-	if keyID != "" && secret != "" {
+	switch {
+	case keyID != "" && secret != "":
 		options = append(options, config.WithCredentialsProvider(
 			credentials.NewStaticCredentialsProvider(keyID, secret, settings("AWS_SESSION_TOKEN"))))
+	// Half a key pair is a mistake, not a request for the default chain:
+	// falling back would sign with whatever credentials the environment,
+	// ~/.aws or an instance role happens to offer.
+	case keyID != "":
+		return aws.Config{}, errors.New("AWS_ACCESS_KEY_ID is set, but AWS_SECRET_ACCESS_KEY (or AWS_SECRET_ACCESS_KEY_FILE) is not")
+	case secret != "":
+		return aws.Config{}, errors.New("AWS_SECRET_ACCESS_KEY is set, but AWS_ACCESS_KEY_ID (or AWS_ACCESS_KEY_ID_FILE) is not")
 	}
 	if region := settings("AWS_REGION"); region != "" {
 		options = append(options, config.WithRegion(region))

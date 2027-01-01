@@ -139,3 +139,49 @@ func TestStaticKeysFromFiles(t *testing.T) {
 		t.Error("the static credentials do not match the files")
 	}
 }
+
+func TestHalfAKeyPairFailsStartup(t *testing.T) {
+	tests := []struct {
+		name            string
+		given           map[string]string
+		wantNamed       string
+		wantNotNamed    string
+		wantFileVariant string
+	}{
+		{
+			name:            "only the access key ID",
+			given:           map[string]string{"AWS_ACCESS_KEY_ID": "AKIDEXAMPLE"},
+			wantNamed:       "AWS_SECRET_ACCESS_KEY",
+			wantNotNamed:    "AKIDEXAMPLE",
+			wantFileVariant: "AWS_SECRET_ACCESS_KEY_FILE",
+		},
+		{
+			name:            "only the secret key",
+			given:           map[string]string{"AWS_SECRET_ACCESS_KEY": "secret-example"},
+			wantNamed:       "AWS_ACCESS_KEY_ID",
+			wantNotNamed:    "secret-example",
+			wantFileVariant: "AWS_ACCESS_KEY_ID_FILE",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			isolateAWS(t)
+			// The default chain would find these and hide the mistake.
+			t.Setenv("AWS_ACCESS_KEY_ID", "AKIDENV")
+			t.Setenv("AWS_SECRET_ACCESS_KEY", "env-secret")
+
+			_, err := loadConfig(context.Background(), settings(test.given))
+			if err == nil {
+				t.Fatal("loadConfig succeeded, want an error about the missing setting")
+			}
+			for _, want := range []string{test.wantNamed, test.wantFileVariant} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not name %s", err, want)
+				}
+			}
+			if strings.Contains(err.Error(), test.wantNotNamed) {
+				t.Errorf("error %q holds the credential", err)
+			}
+		})
+	}
+}
