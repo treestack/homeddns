@@ -142,25 +142,25 @@ func TestStaticKeysFromFiles(t *testing.T) {
 
 func TestHalfAKeyPairFailsStartup(t *testing.T) {
 	tests := []struct {
-		name          string
-		given         map[string]string
-		wantNamed     string
-		wantNotNamed  string
-		secretInError string
+		name            string
+		given           map[string]string
+		wantNamed       string
+		wantNotNamed    string
+		wantFileVariant string
 	}{
 		{
-			name:          "only the access key ID",
-			given:         map[string]string{"AWS_ACCESS_KEY_ID": "AKIDEXAMPLE"},
-			wantNamed:     "AWS_SECRET_ACCESS_KEY",
-			wantNotNamed:  "AKIDEXAMPLE",
-			secretInError: "AWS_SECRET_ACCESS_KEY_FILE",
+			name:            "only the access key ID",
+			given:           map[string]string{"AWS_ACCESS_KEY_ID": "AKIDEXAMPLE"},
+			wantNamed:       "AWS_SECRET_ACCESS_KEY",
+			wantNotNamed:    "AKIDEXAMPLE",
+			wantFileVariant: "AWS_SECRET_ACCESS_KEY_FILE",
 		},
 		{
-			name:          "only the secret key",
-			given:         map[string]string{"AWS_SECRET_ACCESS_KEY": "secret-example"},
-			wantNamed:     "AWS_ACCESS_KEY_ID",
-			wantNotNamed:  "secret-example",
-			secretInError: "AWS_ACCESS_KEY_ID_FILE",
+			name:            "only the secret key",
+			given:           map[string]string{"AWS_SECRET_ACCESS_KEY": "secret-example"},
+			wantNamed:       "AWS_ACCESS_KEY_ID",
+			wantNotNamed:    "secret-example",
+			wantFileVariant: "AWS_ACCESS_KEY_ID_FILE",
 		},
 	}
 	for _, test := range tests {
@@ -174,8 +174,10 @@ func TestHalfAKeyPairFailsStartup(t *testing.T) {
 			if err == nil {
 				t.Fatal("loadConfig succeeded, want an error about the missing setting")
 			}
-			if !strings.Contains(err.Error(), test.wantNamed) || !strings.Contains(err.Error(), test.secretInError) {
-				t.Errorf("error %q names neither %s nor %s", err, test.wantNamed, test.secretInError)
+			for _, want := range []string{test.wantNamed, test.wantFileVariant} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not name %s", err, want)
+				}
 			}
 			if strings.Contains(err.Error(), test.wantNotNamed) {
 				t.Errorf("error %q holds the credential", err)
