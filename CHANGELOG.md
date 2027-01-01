@@ -32,6 +32,11 @@ version may contain breaking changes.
 - Two updates of the same hostname at the same time, for example a router
   retrying while its first request was still running, could create two records
   at netcup or Cloudflare. Updates of one hostname now run one after another.
+- A router that sends IPv4 and IPv6 in separate requests no longer loses an
+  address on `/status`: the page and its JSON kept only the family of the last
+  request and alternated between the A and the AAAA address, although both
+  records existed. An update now replaces only the addresses of the families
+  it carries.
 
 ## [0.9.1] - 2026-12-27
 

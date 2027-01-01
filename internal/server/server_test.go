@@ -18,6 +18,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -816,5 +817,40 @@ func TestRootRedirectsToStatus(t *testing.T) {
 	got := call(Handler(testConfig(providertest.NewFake(), "")), "GET", "/", "198.51.0.99:4711", false)
 	if got.code != http.StatusFound || got.header.Get("Location") != "status" {
 		t.Fatalf("GET / = %d, Location %q; want 302 to status", got.code, got.header.Get("Location"))
+	}
+}
+
+// A router that sends IPv4 and IPv6 in separate requests must end up with
+// both addresses on the status page and in its JSON, not only the family
+// of the last request.
+func TestStatusKeepsBothFamiliesFromSeparateRequests(t *testing.T) {
+	config, _ := metricsConfig(t)
+	handler := Handler(config)
+	const client = "198.51.0.99:4711"
+	if resp := call(handler, "GET", "/nic/update?hostname=home.example.com&myip=198.51.0.10", client, true); resp.code != 200 {
+		t.Fatalf("IPv4 update: status %d, body %q", resp.code, resp.body)
+	}
+	if resp := call(handler, "GET", "/nic/update?hostname=home.example.com&myipv6=2a01:4f8::1", client, true); resp.code != 200 {
+		t.Fatalf("IPv6 update: status %d, body %q", resp.code, resp.body)
+	}
+
+	var doc statusJSONDoc
+	rec := statusRequest(t, handler, "application/json")
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, rec.Body.String())
+	}
+	if len(doc.Hostnames) != 1 {
+		t.Fatalf("got %d hostnames, want 1: %s", len(doc.Hostnames), rec.Body.String())
+	}
+	want := []string{"198.51.0.10", "2a01:4f8::1"}
+	if !slices.Equal(doc.Hostnames[0].Addresses, want) {
+		t.Errorf("addresses = %v, want %v", doc.Hostnames[0].Addresses, want)
+	}
+
+	page := statusRequest(t, handler, "text/html").Body.String()
+	for _, addr := range want {
+		if !strings.Contains(page, addr) {
+			t.Errorf("status page misses %s:\n%s", addr, page)
+		}
 	}
 }

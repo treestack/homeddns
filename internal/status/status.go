@@ -94,7 +94,9 @@ func New(now func() time.Time) *Store {
 // Started returns when the store was created.
 func (s *Store) Started() time.Time { return s.started }
 
-// Record stores a good or nochg result. The last failure is kept.
+// Record stores a good or nochg result. It replaces the stored address
+// of every family in addresses, keeps the address of every other family
+// and keeps the last failure.
 func (s *Store) Record(hostname, result string, addresses []netip.Addr) {
 	now := s.now()
 	s.mu.Lock()
@@ -107,7 +109,7 @@ func (s *Store) Record(hostname, result string, addresses []netip.Addr) {
 	entry.Hostname = hostname
 	entry.Status = result
 	entry.Seen = now
-	entry.Addresses = slices.Clone(addresses)
+	entry.mergeAddresses(addresses)
 	if result == Good {
 		entry.Changed = now
 	}
@@ -130,17 +132,25 @@ func (s *Store) RecordFailure(hostname string, failure FailureInfo, changed []ne
 	entry.Hostname = hostname
 	entry.Status = Failure
 	entry.Seen = now
-	for _, addr := range changed {
-		entry.Addresses = slices.DeleteFunc(entry.Addresses, func(a netip.Addr) bool { return a.Is4() == addr.Is4() })
-		entry.Addresses = append(entry.Addresses, addr)
-	}
+	entry.mergeAddresses(changed)
 	if len(changed) > 0 {
 		entry.Changed = now
 	}
-	slices.SortStableFunc(entry.Addresses, ipv4First)
 	failure.Time = now
 	entry.LastFailure = failure.clone()
 	s.entries[hostname] = entry
+}
+
+// mergeAddresses stores every address in addrs in place of the stored
+// address of its family and keeps the address of every other family, so
+// that a router sending the two families in separate requests ends up
+// with both. The result is sorted IPv4 first.
+func (e *Entry) mergeAddresses(addrs []netip.Addr) {
+	for _, addr := range addrs {
+		e.Addresses = slices.DeleteFunc(e.Addresses, func(a netip.Addr) bool { return a.Is4() == addr.Is4() })
+		e.Addresses = append(e.Addresses, addr)
+	}
+	slices.SortStableFunc(e.Addresses, ipv4First)
 }
 
 func (s *Store) evictOldest() {

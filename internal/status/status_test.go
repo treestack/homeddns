@@ -187,3 +187,63 @@ func TestFailuresRespectBound(t *testing.T) {
 		t.Errorf("%d entries, want %d", got, MaxEntries)
 	}
 }
+
+func TestRecordKeepsOtherFamily(t *testing.T) {
+	s, c := newStore()
+	s.Record("home.example.com", Good, []netip.Addr{v6old})
+	c.advance(5 * time.Minute)
+	s.Record("home.example.com", Good, []netip.Addr{v4old})
+
+	e := only(t, s)
+	if len(e.Addresses) != 2 || e.Addresses[0] != v4old || e.Addresses[1] != v6old {
+		t.Errorf("addresses = %v, want [%v %v]", e.Addresses, v4old, v6old)
+	}
+	if !e.Seen.Equal(c.t) {
+		t.Errorf("seen = %v, want %v", e.Seen, c.t)
+	}
+}
+
+func TestRecordReplacesOnlyItsOwnFamily(t *testing.T) {
+	s, _ := newStore()
+	s.Record("home.example.com", Good, []netip.Addr{v4old, v6old})
+	s.Record("home.example.com", Good, []netip.Addr{v4new})
+
+	e := only(t, s)
+	if len(e.Addresses) != 2 || e.Addresses[0] != v4new || e.Addresses[1] != v6old {
+		t.Errorf("addresses = %v, want [%v %v]", e.Addresses, v4new, v6old)
+	}
+}
+
+func TestNoChangeKeepsOtherFamily(t *testing.T) {
+	s, _ := newStore()
+	s.Record("home.example.com", Good, []netip.Addr{v4old, v6old})
+	s.Record("home.example.com", NoChange, []netip.Addr{v6old})
+
+	e := only(t, s)
+	if len(e.Addresses) != 2 || e.Addresses[0] != v4old || e.Addresses[1] != v6old {
+		t.Errorf("addresses = %v, want [%v %v]", e.Addresses, v4old, v6old)
+	}
+}
+
+func TestRecordDualStackReplacesBothFamilies(t *testing.T) {
+	s, _ := newStore()
+	s.Record("home.example.com", Good, []netip.Addr{v4old, v6old})
+	s.Record("home.example.com", Good, []netip.Addr{v4new, v6new})
+
+	e := only(t, s)
+	if len(e.Addresses) != 2 || e.Addresses[0] != v4new || e.Addresses[1] != v6new {
+		t.Errorf("addresses = %v, want [%v %v]", e.Addresses, v4new, v6new)
+	}
+}
+
+func TestRecordAfterFailureKeepsOtherFamily(t *testing.T) {
+	s, _ := newStore()
+	s.Record("home.example.com", Good, []netip.Addr{v4old, v6old})
+	s.RecordFailure("home.example.com", FailureInfo{Reason: failure.Timeout}, nil)
+	s.Record("home.example.com", Good, []netip.Addr{v6new})
+
+	e := only(t, s)
+	if len(e.Addresses) != 2 || e.Addresses[0] != v4old || e.Addresses[1] != v6new {
+		t.Errorf("addresses = %v, want [%v %v]", e.Addresses, v4old, v6new)
+	}
+}

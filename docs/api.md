@@ -26,10 +26,11 @@ curl -u dyndns:password "https://dyndns.example.com/nic/update?hostname=home.exa
 Open `https://dyndns.example.com/status` in a browser (the bare
 `https://dyndns.example.com/` redirects there) and log in with the update
 credentials. It lists every hostname updated since the server
-started: its current addresses, whether the last update changed the
-records, was already up to date or failed, and when the hostname was last
-updated and last changed. The page refreshes every minute; its footer shows
-the running HomeDDNS version.
+started: its current addresses (the latest one per address family, also
+when the router updates IPv4 and IPv6 in separate requests), whether the
+last update changed the records, was already up to date or failed, and when
+the hostname was last updated and last changed. The page refreshes every
+minute; its footer shows the running HomeDDNS version.
 
 ![Status page with three hostnames: one failed update, one up to date, one updated](status.png)
 
