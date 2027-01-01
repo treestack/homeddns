@@ -101,7 +101,8 @@ func TestSeveralPublicZonesOfOneNameFail(t *testing.T) {
 	api.addZone("ZOLD", "example.com", false)
 	api.addZone("ZNEW", "example.com", false)
 
-	_, err := newClient(api, "").zoneFor(ctx, "home.example.com")
+	client := newClient(api, "")
+	_, err := client.zoneFor(ctx, "home.example.com")
 	if err == nil {
 		t.Fatal("zoneFor succeeded, want an error about the ambiguous zone")
 	}
@@ -113,7 +114,7 @@ func TestSeveralPublicZonesOfOneNameFail(t *testing.T) {
 	if got := provider.Classify(err); got != failure.ZoneNotFound {
 		t.Errorf("classified %q, want %q", got, failure.ZoneNotFound)
 	}
-	if _, cached := newClient(api, "").zones["home.example.com"]; cached {
+	if _, cached := client.zones["home.example.com"]; cached {
 		t.Error("the failed lookup was cached")
 	}
 }
