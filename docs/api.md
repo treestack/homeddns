@@ -72,7 +72,7 @@ curl -u dyndns:secret -H 'Accept: application/json' https://dyndns.example.com/s
 
 ```json
 {
-  "version": "0.9.1",
+  "version": "0.10.0",
   "started": "2026-12-26T11:00:00Z",
   "hostnames": [
     {
