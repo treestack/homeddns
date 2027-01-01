@@ -5,6 +5,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/treestack/homeddns/internal/failure"
+	"github.com/treestack/homeddns/internal/provider"
 )
 
 var ctx = context.Background()
@@ -87,5 +90,65 @@ func TestFixedZoneSkipsListing(t *testing.T) {
 	got, err := client.zoneFor(ctx, "home.example.com")
 	if err != nil || got != "Z0123456789ABC" || api.listCount() != 0 {
 		t.Fatalf("zone = %q, err = %v, listings = %d", got, err, api.listCount())
+	}
+}
+
+// Route53 allows several public hosted zones of one name. Picking one of
+// them at random succeeds while the records go into a zone that may not
+// be the delegated one, so discovery must refuse instead.
+func TestSeveralPublicZonesOfOneNameFail(t *testing.T) {
+	api := newFakeAPI()
+	api.addZone("ZOLD", "example.com", false)
+	api.addZone("ZNEW", "example.com", false)
+
+	client := newClient(api, "")
+	_, err := client.zoneFor(ctx, "home.example.com")
+	if err == nil {
+		t.Fatal("zoneFor succeeded, want an error about the ambiguous zone")
+	}
+	for _, want := range []string{"home.example.com", "example.com", "ZOLD", "ZNEW", "ROUTE53_ZONE_ID"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not name %q", err, want)
+		}
+	}
+	if got := provider.Classify(err); got != failure.ZoneNotFound {
+		t.Errorf("classified %q, want %q", got, failure.ZoneNotFound)
+	}
+	if _, cached := client.zones["home.example.com"]; cached {
+		t.Error("the failed lookup was cached")
+	}
+}
+
+func TestAmbiguityBelowTheLongestMatchIsIgnored(t *testing.T) {
+	api := newFakeAPI()
+	api.addZone("ZOLD", "example.com", false)
+	api.addZone("ZNEW", "example.com", false)
+	api.addZone("ZDYN", "dyn.example.com", false)
+
+	got, err := newClient(api, "").zoneFor(ctx, "home.dyn.example.com")
+	if err != nil || got != "ZDYN" {
+		t.Fatalf("zoneFor = %q, %v; want ZDYN", got, err)
+	}
+}
+
+func TestPrivateZoneOfTheSameNameIsNoAmbiguity(t *testing.T) {
+	api := newFakeAPI()
+	api.addZone("ZPUBLIC", "example.com", false)
+	api.addZone("ZPRIVATE", "example.com", true)
+
+	got, err := newClient(api, "").zoneFor(ctx, "home.example.com")
+	if err != nil || got != "ZPUBLIC" {
+		t.Fatalf("zoneFor = %q, %v; want ZPUBLIC", got, err)
+	}
+}
+
+func TestFixedZoneIgnoresAmbiguity(t *testing.T) {
+	api := newFakeAPI()
+	api.addZone("ZOLD", "example.com", false)
+	api.addZone("ZNEW", "example.com", false)
+
+	got, err := newClient(api, "ZCHOSEN").zoneFor(ctx, "home.example.com")
+	if err != nil || got != "ZCHOSEN" {
+		t.Fatalf("zoneFor = %q, %v; want ZCHOSEN", got, err)
 	}
 }

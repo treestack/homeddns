@@ -111,7 +111,8 @@ func fqdn(name string) string { return normalizeName(name) + "." }
 
 // zoneFor returns the hosted zone ID for a hostname: the fixed zone, or the
 // public zone with the longest name that equals the hostname or is a
-// suffix of it at a label boundary. Hits are cached.
+// suffix of it at a label boundary. Several public zones of that name are
+// an error rather than a guess. Hits are cached.
 func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 	if c.fixedZone != "" {
 		return c.fixedZone, nil
@@ -124,7 +125,8 @@ func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 		return zoneID, nil
 	}
 
-	var bestName, bestID string
+	var bestName string
+	var bestIDs []string
 	input := &route53.ListHostedZonesInput{}
 	for {
 		out, err := c.api.ListHostedZones(ctx, input)
@@ -136,8 +138,17 @@ func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 				continue
 			}
 			zoneName := normalizeName(aws.ToString(zone.Name))
-			if (name == zoneName || strings.HasSuffix(name, "."+zoneName)) && len(zoneName) > len(bestName) {
-				bestName, bestID = zoneName, strings.TrimPrefix(aws.ToString(zone.Id), "/hostedzone/")
+			if name != zoneName && !strings.HasSuffix(name, "."+zoneName) {
+				continue
+			}
+			zoneID := strings.TrimPrefix(aws.ToString(zone.Id), "/hostedzone/")
+			switch {
+			case len(zoneName) > len(bestName):
+				bestName, bestIDs = zoneName, []string{zoneID}
+			// Two matching names of one length are the same name, and
+			// Route53 allows several public zones to carry it.
+			case zoneName == bestName:
+				bestIDs = append(bestIDs, zoneID)
 			}
 		}
 		if !out.IsTruncated || out.NextMarker == nil {
@@ -145,14 +156,21 @@ func (c *Client) zoneFor(ctx context.Context, name string) (string, error) {
 		}
 		input = &route53.ListHostedZonesInput{Marker: out.NextMarker}
 	}
-	if bestID == "" {
+	switch {
+	case len(bestIDs) == 0:
 		return "", provider.Failure(failure.ZoneNotFound, fmt.Errorf("route53: no public hosted zone for %s", name))
+	// Choosing one of them would write to a zone that may not be the
+	// delegated one, and every update would look successful.
+	case len(bestIDs) > 1:
+		return "", provider.Failure(failure.ZoneNotFound, fmt.Errorf(
+			"route53: %d public hosted zones named %s match %s (%s); set ROUTE53_ZONE_ID to the one to use",
+			len(bestIDs), bestName, name, strings.Join(bestIDs, ", ")))
 	}
 
 	c.mu.Lock()
-	c.zones[name] = bestID
+	c.zones[name] = bestIDs[0]
 	c.mu.Unlock()
-	return bestID, nil
+	return bestIDs[0], nil
 }
 
 // errNotFound reports that no record set with the name and type exists.
