@@ -54,7 +54,11 @@ Your domain needs a public hosted zone in Route53.
 
 Without `ROUTE53_ZONE_ID`, HomeDDNS finds the zone itself: the public hosted
 zone with the longest matching name, so a delegated `dyn.example.com` zone
-wins over `example.com`. This needs one more permission:
+wins over `example.com`. If several public hosted zones carry that name —
+an old one next to the current one, for example — HomeDDNS does not guess:
+the update fails and the log names the zone IDs it found. Set
+`ROUTE53_ZONE_ID` to the zone your registrar delegates to. This needs one
+more permission:
 
 ```json
 { "Effect": "Allow", "Action": "route53:ListHostedZones", "Resource": "*" }

@@ -51,6 +51,12 @@ version may contain breaking changes.
   services return it or as you may have typed it by hand) is no longer
   rewritten on every update at netcup and Route53. Such an update now answers
   `nochg`, leaves the last-change time alone and saves an API call.
+- With AWS Route53 and several public hosted zones of the same name, HomeDDNS
+  used whichever the API listed first. If that was not the zone your registrar
+  delegates to, every update reported success while the hostname kept
+  resolving to the old address. Such an update now fails with
+  `zone_not_found`, and the log names the zone IDs it found; set
+  `ROUTE53_ZONE_ID` to the one to use.
 
 ## [0.9.1] - 2026-12-27
 

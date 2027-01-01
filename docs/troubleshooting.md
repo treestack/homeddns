@@ -30,7 +30,7 @@ line from the same moment has the provider's own error message.
 | `client_address_unknown` | No `myip` was sent and the client's address could not be read, usually a malformed `X-Forwarded-For` from a proxy in `TRUSTED_PROXIES`. |
 | `credentials_rejected` | The provider refused the credentials or the token lacks permission: the netcup customer number, API key and password; the Route53 IAM policy (`AccessDenied` in the log names the action); the Cloudflare token's DNS edit permission for the zone. |
 | `rate_limited` | The provider's API limit was reached; HomeDDNS does not retry. Lower the update frequency of your router. |
-| `zone_not_found` | The provider has no zone for the hostname: check `DOMAIN`, the Route53 zone ID or hosted zones, or the Cloudflare zone ID. For netcup this shows as `provider_error`. |
+| `zone_not_found` | The provider has no zone for the hostname, or Route53 has several public hosted zones of the same name and the log says so (`public hosted zones named … set ROUTE53_ZONE_ID`): check `DOMAIN`, the Route53 zone ID or hosted zones, or the Cloudflare zone ID. For netcup this shows as `provider_error`. |
 | `timeout` | The provider did not answer within 30 seconds; usually temporary. |
 | `provider_unreachable` | No connection to the provider's API: DNS resolution or outgoing HTTPS from HomeDDNS (a NetworkPolicy or firewall restricting egress). |
 | `provider_error` | Anything else the provider reported, including an unknown domain at netcup; see the log line. |
