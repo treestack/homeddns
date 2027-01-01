@@ -9,7 +9,7 @@ version may contain breaking changes.
 
 ### Changed
 
-- With AWS Route53, setting only one of `AWS_ACCESS_KEY_ID` and
+- **Breaking:** with AWS Route53, setting only one of `AWS_ACCESS_KEY_ID` and
   `AWS_SECRET_ACCESS_KEY` (or their `_FILE` variants) now stops the server at
   startup with an error naming the missing one. Before, HomeDDNS silently used
   the standard AWS credential chain instead — the environment, `~/.aws`, an
