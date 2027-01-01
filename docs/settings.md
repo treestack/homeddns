@@ -56,9 +56,10 @@ The server refuses to start, with an error that names the setting, if
 Details: booleans accept `true`, `1`, `false` or `0` in any capitalisation,
 and empty means false; `DNS_PROVIDER` is not case-sensitive and defaults to `netcup_ccp`;
 `DOMAIN` is lower-cased and loses a trailing dot; `CERTFILE` and `KEYFILE`
-values that do not start with `/` are looked up in `/ssl/`. At startup, one
-info line shows the provider, domain, port, TTL and TLS state, never a
-secret.
+values that do not start with `/` are looked up in `/ssl/`. A renewed
+certificate is picked up while the server runs: the next connection gets it,
+no restart needed. At startup, one info line shows the provider, domain,
+port, TTL and TLS state, never a secret.
 
 On SIGINT or SIGTERM the server stops accepting connections, lets running
 updates finish for up to 30 seconds and exits with status 0. Reading a request

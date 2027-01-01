@@ -4,6 +4,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -158,6 +159,17 @@ func Run(ctx context.Context, config Config) error {
 		slog.Warn("ALLOWED_HOSTNAMES is not set: authenticated clients can update any hostname the provider manages")
 	}
 
+	// Loaded before the port is taken, so unreadable files stop the
+	// server here instead of failing the first handshake.
+	var tlsConfig *tls.Config
+	if config.TLS {
+		certs, err := newCertSource(config.CertFile, config.KeyFile)
+		if err != nil {
+			return err
+		}
+		tlsConfig = &tls.Config{GetCertificate: certs.GetCertificate}
+	}
+
 	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", config.Port))
 	if err != nil {
 		return fmt.Errorf("listen on port %d: %w", config.Port, err)
@@ -167,13 +179,16 @@ func Run(ctx context.Context, config Config) error {
 		ReadTimeout:  ReadTimeout,
 		WriteTimeout: WriteTimeout,
 		IdleTimeout:  IdleTimeout,
+		TLSConfig:    tlsConfig,
 	}
 
 	served := make(chan error, 1)
 	go func() {
 		if config.TLS {
 			slog.Info("listening with TLS", "port", config.Port, "provider", provider.Name())
-			served <- server.ServeTLS(listener, config.CertFile, config.KeyFile)
+			// The certificate comes from TLSConfig, which reloads it
+			// when the files are replaced.
+			served <- server.ServeTLS(listener, "", "")
 		} else {
 			slog.Info("listening without TLS", "port", config.Port, "provider", provider.Name())
 			served <- server.Serve(listener)

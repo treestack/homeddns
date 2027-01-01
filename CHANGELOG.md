@@ -57,6 +57,13 @@ version may contain breaking changes.
   resolving to the old address. Such an update now fails with
   `zone_not_found`, and the log names the zone IDs it found; set
   `ROUTE53_ZONE_ID` to the one to use.
+- A renewed TLS certificate is used without restarting HomeDDNS. The
+  certificate and key were read once at startup, so after the Home Assistant
+  Let's Encrypt add-on (or cert-manager, or any ACME client) renewed the
+  files, HomeDDNS kept serving the old certificate until it expired and
+  routers that check it stopped updating. Replaced files are now picked up
+  for the connections that follow; a half-written renewal keeps the previous
+  certificate and logs a warning.
 
 ## [0.9.1] - 2026-12-27
 

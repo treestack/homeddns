@@ -53,3 +53,9 @@ folder is mounted read-only, and `certfile` and `keyfile` are file names in
 it. The defaults `fullchain.pem` and `privkey.pem` work even if the private
 key can only be read by root. If a file is missing, the add-on does not start
 and the log names it.
+
+When the Let's Encrypt add-on renews the certificate, HomeDDNS notices the
+new files and serves them from the next connection on — you do not need to
+restart the add-on. The log line `TLS certificate reloaded` records it. While
+a renewal is half-written, HomeDDNS keeps the previous certificate and warns
+instead of failing the connection.
