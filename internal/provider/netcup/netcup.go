@@ -268,7 +268,7 @@ func (c *Client) Upsert(ctx context.Context, zone string, record provider.Record
 	}
 	relative := hostname.Relative(record.Name, zone)
 	existing := matching(all, relative, record.Type)
-	if len(existing) == 1 && existing[0].Destination == record.Value {
+	if len(existing) == 1 && provider.SameValue(existing[0].Destination, record.Value) {
 		return false, nil
 	}
 	changes := []dnsRecord{{Hostname: relative, Type: record.Type, Destination: record.Value}}

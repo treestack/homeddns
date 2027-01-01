@@ -59,7 +59,7 @@ func (f *Fake) Upsert(ctx context.Context, _ string, record provider.Record) (bo
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if existing, ok := f.records[key(record.Name, record.Type)]; ok && existing.Value == record.Value {
+	if existing, ok := f.records[key(record.Name, record.Type)]; ok && provider.SameValue(existing.Value, record.Value) {
 		return false, nil
 	}
 	f.records[key(record.Name, record.Type)] = record
