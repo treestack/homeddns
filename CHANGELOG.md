@@ -37,6 +37,11 @@ version may contain breaking changes.
   request and alternated between the A and the AAAA address, although both
   records existed. An update now replaces only the addresses of the families
   it carries.
+- An IPv6 record that holds the current address in another spelling (for
+  example `2a01:4f8:0:0:0:0:0:10` instead of `2a01:4f8::10`, as some DNS
+  services return it or as you may have typed it by hand) is no longer
+  rewritten on every update at netcup and Route53. Such an update now answers
+  `nochg`, leaves the last-change time alone and saves an API call.
 
 ## [0.9.1] - 2026-12-27
 
