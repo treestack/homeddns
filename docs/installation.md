@@ -3,7 +3,7 @@
 ## Container image
 
 `ghcr.io/treestack/homeddns` is available for linux/amd64, linux/arm64 and
-linux/arm/v7. Tags: the version (e.g. `0.9.1`), the minor version (`0.9`) and
+linux/arm/v7. Tags: the version (e.g. `0.10.0`), the minor version (`0.10`) and
 `latest`; pre-releases only get their full version. The image contains only
 the static binary, runs as a non-root user (UID 65532) and starts the server
 on port 8053. Arguments go to the binary, e.g.
@@ -75,7 +75,7 @@ To use the manifests from your own kustomization, reference a release:
 
 ```yaml
 resources:
-  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.9.1
+  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.10.0
 ```
 
 Expose the Service through your Ingress controller or a LoadBalancer. Behind
@@ -94,9 +94,9 @@ open.
 
 ```yaml
 resources:
-  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.9.1
+  - https://github.com/treestack/homeddns//deploy/kubernetes/base?ref=v0.10.0
 components:
-  - https://github.com/treestack/homeddns//deploy/kubernetes/components/network-policy?ref=v0.9.1
+  - https://github.com/treestack/homeddns//deploy/kubernetes/components/network-policy?ref=v0.10.0
 patches:
   # Only if your ingress controller runs elsewhere, e.g. ingress-nginx:
   - target: { kind: NetworkPolicy, name: homeddns }

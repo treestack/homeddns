@@ -7,6 +7,8 @@ version may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-01
+
 ### Changed
 
 - **Breaking:** with AWS Route53, setting only one of `AWS_ACCESS_KEY_ID` and
@@ -251,7 +253,8 @@ version may contain breaking changes.
 - `homeddns update` for one-off updates from the command line.
 - Static binaries, signed container images, SBOMs and checksums.
 
-[Unreleased]: https://github.com/treestack/homeddns/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/treestack/homeddns/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/treestack/homeddns/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/treestack/homeddns/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/treestack/homeddns/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/treestack/homeddns/compare/v0.7.1...v0.8.0
